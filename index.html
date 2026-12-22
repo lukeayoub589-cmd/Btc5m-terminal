@@ -26,9 +26,9 @@
   <div class="feed" id="feed"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span></div>
   <div class="ticker"><span class="px num" id="px" title="Binance BTCUSDT">—</span><span class="chg" id="pxChg"></span><span class="clpx num" id="pxCl"></span><span class="ages num mute" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span></div>
   <div class="hdr-next" id="hdrNext" hidden></div>
-  <button class="refresh" id="refreshBtn" type="button" title="Refresh now" aria-label="Refresh now">
+  <button class="refresh" id="refreshBtn" type="button" title="Next signal check (every 5 s in the first 50 s of a window, then every 15 s). Click to check now." aria-label="Next signal check; click to check now">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle class="trk" cx="13" cy="13" r="10" fill="none" stroke-width="3"/><circle class="arc" id="refreshArc" cx="13" cy="13" r="10" fill="none" stroke-width="3" stroke-dasharray="62.83" stroke-dashoffset="0" stroke-linecap="round"/></svg>
-    <span id="refreshTxt">15s</span>
+    <span class="rlbl">check</span><span id="refreshTxt">15s</span>
   </button>
   <button class="alertBtn" id="alertBtn" type="button" aria-pressed="false" title="Sound and browser alert for A/A+ calls in the first 45 seconds">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="alertTxt">Alerts off</span>

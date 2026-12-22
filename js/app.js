@@ -58,7 +58,7 @@
     const lv = app.pmLive.get(wStart);
     if (lv) return { v: lv, src: 'polymarket', err: 0 };
     const tw = app.twap.get(wStart), rb = twapBasis();
-    if (tw && rb) return { v: tw - rb.med, src: 'estimate', err: Math.max(3, 1.5 * rb.mad) };
+    if (tw && rb) return { v: tw - rb.med, src: 'estimate', err: Math.max(5, 2 * rb.mad) };
     return null;
   }
   app.twap = new Map(); app.pmLive = new Map(); app.pmLiveOff = false;
@@ -147,8 +147,10 @@
       const ages = feedAges(now);
       const ok = ages.trade < 10 && ages.book < 10;
       ev.gates.push({ id: 'feeds', label: 'Price and odds fresh', ok, detail: `trade ${fmtAge(ages.trade)} · book ${fmtAge(ages.book)}` });
+      const ptbOk = ev.window.openSrc !== 'binance';
+      ev.gates.push({ id: 'ptb', label: 'Price to beat known', ok: ptbOk, detail: ptbOk ? ev.window.openSrc : 'loading Polymarket data' });
       ev.blocked = ev.gates.filter(g => !g.ok);
-      ev.actionable = ev.actionable && ok;
+      ev.actionable = ev.actionable && ok && ptbOk;
       ev.bias = ev.actionable ? (ev.dir > 0 ? 'UP' : 'DOWN') : 'NEUTRAL';
     }
     return ev;
@@ -316,6 +318,8 @@
       const mk = feed.isDemo() ? null : Promise.race([market.refresh(feed.now()), new Promise(r => setTimeout(r, 3500))]);
       const d = await feed.snapshot();
       await mk;
+      // At the open, the price-to-beat estimate needs the 60 s average that just closed: wait up to 2 s for it.
+      if (!d.demo) { const w0 = E.windowInfo(feed.now()).start; if (!app.twap.has(w0)) await Promise.race([loadTwap(w0).catch(() => {}), new Promise(r => setTimeout(r, 2000))]); }
       const now = feed.now();
       if (app.livePx && !d.demo && now - d.priceTime < 5000) d.price = app.livePx;
       if (!d.demo && (!app.tickAt || Date.now() - app.tickAt > 2000)) app.tickAt = Date.now(); // REST price is fresh too
@@ -361,7 +365,12 @@
   function schedule() {
     clearTimeout(timer);
     const now = feed.now();
-    app.nextAt = Math.ceil((now + 500) / REFRESH) * REFRESH + 250;
+    // Every 15 s normally; every 5 s during the first 50 s of a window (when calls can fire) and the first
+    // check of a window runs 1.2 s after the open, once the last pre-open second of Binance data is out.
+    const w = E.windowInfo(now), step = w.elapsed < 50 && !feed.isDemo() ? 5000 : REFRESH;
+    let next = Math.ceil((now + 500) / step) * step + 250;
+    if (next >= w.end) next = w.end + 1200;
+    app.nextAt = next; app.step = step;
     timer = setTimeout(cycle, app.nextAt - now);
   }
 
@@ -370,7 +379,7 @@
     const now = feed.now();
     const left = Math.max(0, app.nextAt - now);
     $('refreshTxt').textContent = `${Math.ceil(left / 1000)}s`;
-    $('refreshArc').style.strokeDashoffset = String(62.83 * (1 - left / REFRESH));
+    $('refreshArc').style.strokeDashoffset = String(62.83 * (1 - left / (app.step || REFRESH)));
     U.renderSignal(app.ev, mgr, now);
     U.renderWindow(app.ev, app.mode, now, app.livePx);
     // Expire/close the active signal on the clock too, not only on refresh.

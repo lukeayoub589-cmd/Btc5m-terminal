@@ -87,13 +87,13 @@
     if (!ev) return;
     const sameWin = ev.window.start === w.start;
     const open = sameWin ? ev.window.open : null;
-    $('openPx').textContent = px(open);
+    $('openPx').textContent = sameWin && ev.window.openSrc === 'binance' && !ev.demo ? '—' : px(open);
     const src = sameWin ? ev.window.openSrc : 'binance';
-    $('openLbl').textContent = src === 'chainlink' ? 'Price to beat (official)' : src === 'polymarket' ? 'Price to beat (Polymarket live)' : src === 'estimate' ? `Price to beat (est. ±$${Math.max(1, Math.round(ev.window.openErr || 0))})` : 'Price to beat (not available yet)';
+    $('openLbl').textContent = src === 'chainlink' ? 'Price to beat (official)' : src === 'polymarket' ? 'Price to beat (Polymarket live)' : src === 'estimate' ? `Price to beat (est. ±$${Math.max(1, Math.round(ev.window.openErr || 0))})` : (ev.demo ? 'Price to beat (simulated)' : 'Price to beat (loading…)');
     $('distLbl').textContent = src !== 'binance' ? 'Distance (est. Chainlink now)' : 'Distance (Binance vs Binance open)';
     // Chainlink distance ≈ Binance move since the open, because the basis is measured at the open.
     const p = price ?? ev.price;
-    const dist = !open ? null : src !== 'binance' ? p - (ev.window.basis || 0) - open : p - open; // est. Chainlink now − price to beat
+    const dist = !open || (src === 'binance' && !ev.demo) ? null : src !== 'binance' ? p - (ev.window.basis || 0) - open : p - open; // est. Chainlink now − price to beat
     const dEl = $('distPx');
     dEl.textContent = dist == null ? '—' : sgn(dist);
     dEl.className = 'num ' + (dist == null ? '' : dist >= 0 ? 'up' : 'down');
