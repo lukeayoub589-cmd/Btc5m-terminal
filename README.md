@@ -93,6 +93,8 @@ Month-by-month walk-forward (train on all earlier months, test the next) for mod
 
 The market prices the move in within the first minute. **Speed at the open is the whole edge.** That's why the page shows a provisional next-window call in the last 20 seconds (with a heads-up chime for A/A+ when alerts are on), evaluates at :00 of each window, and only calls a side when its *live* ask plus fee is below the calibrated win chance.
 
+**Second-level data didn't help.** Adding Binance 1-second returns over the last 5/10/20/30 s and the last 10 s of taker flow (research/fetch_seconds.py, Oct–Dec 2026, 23,328 windows; trained Oct–Nov, tested Dec) moved held-out accuracy from 58.0% to 58.2% overall, with no gain in any edge band. The 1-minute inputs already capture the lag, so the model stays on 1-minute data.
+
 Caveats: 31 held-out days (±5 points); the factor definitions and filters were designed on Nov 25–Dec 21 data before this model existed; and other bots exploit the same Chainlink lag, so the edge can shrink. Trust the live P&L log over these numbers.
 
 **Hard no-trade zones** (any one forces NEUTRAL). Filters 2–9 were kept from v2; with them on, held-out B-or-better calls won 64.6% versus about 62% for model edge ≥ 3 pts alone.
