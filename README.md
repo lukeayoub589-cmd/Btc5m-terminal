@@ -13,6 +13,8 @@ js/data.js          Binance REST + WebSocket, failover, clock sync, simulator
 js/poly.js          Polymarket market (Gamma), order books (CLOB), taker fees, official results
 js/scalp.js         scalp plans in share prices, live trade tracker, wallet fills, order-book recorder
 js/preopen.js       separate paper test of pre-open calls at real asks, now and 600 ms later
+js/inwin.js         in-window model: checks every 10 s from 0:10 to 4:40, calls, their own record (btc5m.inwin.v1)
+js/fade.js          before-open call 2:00 / 1:00 before each open, its own record (btc5m.fade.v1)
 js/ui.js            rendering + canvas chart
 js/app.js           evaluation loop, main card, pre-open calls, scalp wiring, persistence
 ```
@@ -38,16 +40,17 @@ js/app.js           evaluation loop, main card, pre-open calls, scalp wiring, pe
 
 ## Main card (top of the page)
 
-One card answers "what do I do now", coloured as a whole: **WAIT yellow, UP green, DOWN red**. Yellow, green and red are used for the call only; everything else on the page is white, grey or blue (candles stay green/red).
-- It always says which window it is for, the main reason in one line, and the countdown. The bar marks the 0:45 entry cutoff.
-- **Next window: UP/DOWN** appears 40 s before a window opens when the next window's call is B or better and passes every filter, with the **max price** (the highest price where win chance still beats price + taker fee by your minimum edge) and the next market's live price (read every 2 s). The paper buy is recorded in the last 20 s. This is the main entry (see "When to buy" below).
-- If the next market already costs more than the max price: **WAIT, already priced in**.
-- A call made after the open is shown as UP/DOWN with the tag **"Late, little edge"**; if its side now costs more than the max price, WAIT "don't chase".
-- On WAIT the max price, grade, confidence, invalidation and target are hidden.
-- Timer: "Next window opens in 0:15", "Entry open: 0:32 left", "Entry closed, next call in 1:36".
-- The paper record line ("Paper (Standard): 12/200 calls · P&L after fees · Unproven") is always on the card. Standard and Scalp records are separate. Because the entry timing changed, the 200-call count restarted on Dec 22 at 1:15 AM PT; earlier calls stay in the table but are not counted.
+One card answers "what do I do now": **WAIT yellow, UP green, DOWN red**. Those colours are used for calls only.
 
-The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), one probability of UP at the close (model + distance + time left), Polymarket prices for both sides with fees, and buy/sell pressure (context only; the model fades it). Binance price, the basis and the signal-only probability are in its details. Filters list the failed checks first in plain words ("Too close to price to beat: $17 (needs $25)"), the passed ones collapsed ("9 passed"), and info-only items separately. Confluence inputs are collapsed; "fade" means the signal is used in reverse.
+**In-window call (since Dec 22).** Every 10 s from 0:10 to 4:40 the in-window model (`js/inwin.js`, research in `research/inwindow/`) estimates the chance the window settles UP from Polymarket's own price (10 s average of the order-book mid and its change over the last 30-40 s), BTC's move since the open in volatility units, BTC momentum over 5/15/30/60 s, Binance taker-buy share and time left. It calls a side when the model's chance beats Polymarket's price plus the taker fee by 15 points and Polymarket prices that side at 55-85¢. One call per window. The card shows the max price (model chance minus 2 points, fee included) and says "don't chase" when the side costs more. On WAIT it shows the model's latest lean next to Polymarket's price and why there is no call.
+
+Held-out test (fit Oct 18-Dec 22 2026, checked once on Sep 20-Oct 17 2026, 8,064 windows, real taker buys, fee 0.05 × p(1−p)): 2,161 calls (77/day), 78.5% won, average cost 75.8¢; ROI +3.9% (90% range +2.0 to +5.9) buying 1-5 s after the check, +1.1% at a cautious price, **+1.6% (−0.7 to +3.8) buying 10-15 s after**, +0.5% cautious. So: a small edge at bot speed, about break-even and unproven at hand speed.
+
+**Before-open call (since Dec 22, unproven).** A strip under the main call (`js/fade.js`, model and tests in `research/preopen_fade/`). 2:00 before each open a model on Binance 1-minute bars calls a side if it says 54.5% or more; otherwise it checks again 1:00 before the open and calls at 55% or more. It mostly leans against BTC's recent move and never calls with a big last-10-minute move (real Polymarket bets placed that way lost 5-8%). Buy before the open, only while ask + fee is under the model's chance (about 53-54¢). Trained on Binance history Jan 2025-Jul 2026 only; checked once on Sep 20-Oct 17 2026: 424 calls (15/day), 57.1% won, average price 52.9¢, **+5.6% (−1.5 to +13.2) buying at the first trade 12 s or more after the signal**, +6.1% within 1 s. Weekend and weekday calls are recorded apart (weekends did better in the history tests; too few calls to filter on).
+
+Both calls keep their own record of 200 calls, priced at the ask when called and again 600 ms later, settled by Polymarket's official result (Details → Calls / Before-open calls, with CSV export). The older before-open model still logs in the background but no longer shows on the card.
+
+The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), the in-window model's chance of UP (with the time of its last check) next to Polymarket's price, and both sides' prices with fees. Binance price, the basis and buy/sell pressure are in its "More" section.
 
 ## Live log, P&L and alerts
 

@@ -2,7 +2,7 @@
  * tracking, persistence, demo fallback, and wiring between DATA, ENGINE, POLY, SCALP and UI. */
 (function () {
   'use strict';
-  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP, I = window.INWIN;
+  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP, I = window.INWIN, FD = window.FADE;
   const $ = id => document.getElementById(id);
   const REFRESH = 15000;
   const KEY = 'btc5m.terminal.v1';
@@ -276,6 +276,9 @@
     const ptb = currentPtb();
     if (cl != null && ptb) { const d = cl - ptb.v; c.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} vs price to beat`; }
     else c.textContent = '';
+    // Keep the window card's BTC and distance in step with the header (they used to redraw at different moments).
+    if (cl != null) $('clNow').textContent = U.px(cl);
+    if (cl != null && ptb) $('distPx').textContent = U.sgn(cl - ptb.v);
   }
   function currentPtb() {
     const now = feed.now(), w = E.windowInfo(now).start;
@@ -486,22 +489,119 @@
     const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 400);'], { type: 'text/javascript' })));
     let bookBusy = false;
     wk.onmessage = () => {
-      tickers++; inwTick(); peekTick();
+      tickers++; inwTick(); peekTick(); fadeTick();
       // Keep the order book fresh while the tab is hidden (the page's own 2 s refresh is throttled there).
       if (document.hidden && !feed.isDemo() && !bookBusy && feed.now() - (market.state.t || 0) > 1800) { bookBusy = true; market.refresh(feed.now()).catch(() => {}).finally(() => { bookBusy = false; }); }
     };
   } catch (e) { /* no workers: page timers only */ }
-  setInterval(() => { if (!tickers) { inwTick(); peekTick(); } tickers = 0; }, 1200);
+  setInterval(() => { if (!tickers) { inwTick(); peekTick(); fadeTick(); } tickers = 0; }, 1200);
   // Polymarket's price for the next window before it opens (the model's 30-40 s-ago input at 0:10-0:30).
   function peekTick() {
     if (feed.isDemo()) return;
     const now = feed.now(), w = E.windowInfo(now);
-    if (w.remaining > 42 || app.peeking) return;
+    if ((w.remaining > 42 && !FD.forWindow(w.end)) || app.peeking) return;
     if (app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 1800) return;
     app.peeking = true;
     market.peek(w.end).then(q => { if (q) { app.nextQ = { ...q, w: w.end, t: feed.now() }; I.addMid(w.end, q.up, q.dn, feed.now()); } }).catch(() => {}).finally(() => { app.peeking = false; });
   }
   setInterval(() => { if (!feed.isDemo()) I.settle(w => market.result(w), feed.now()).then(ch => { if (ch) renderInwRecords(); }); }, 20000);
+  // ---------------------------------------------------------------- before-open call (js/fade.js)
+  // 2:00 and 1:00 before each open: lean against BTC's recent move. Separate record (btc5m.fade.v1), Unproven.
+  app.fade = null; // latest check: { w, lead, dir, pSide, need, call, withMove } or { w, lead, err }
+  const fadeDone = new Set(); let fadeBusy = false;
+  async function fadeTick() {
+    if (feed.isDemo() || fadeBusy) return;
+    const now = feed.now(), w = E.windowInfo(now), open = w.end;
+    if (FD.forWindow(open)) return;
+    const step = FD.MODEL.rule.find(r => { const T = open - r.lead * 60000; return now >= T + 1500 && now < T + 25000 && !fadeDone.has(`${open}:${r.lead}`); });
+    if (!step) return;
+    const lead = step.lead, T = open - lead * 60000;
+    fadeBusy = true;
+    try {
+      const K = await FD.bars(T);
+      const pr = FD.predict(K, FD.MODEL.leads[lead]);
+      if (!pr) throw new Error('not enough 1-minute history');
+      fadeDone.add(`${open}:${lead}`);
+      const d = FD.decide(pr, lead); d.w = open; d.pUp = pr.pUp; app.fade = d;
+      if (d.call && !FD.forWindow(open)) {
+        const r = feeRate();
+        const rec = FD.issue({ t: feed.now(), w: open, lead, dir: d.dir, pUp: pr.pUp, pSide: d.pSide, z10: pr.z10, max: FD.maxPrice(d.pSide, r), btc: app.livePx ?? (app.data && app.data.price), stake: app.stake, feeRate: r });
+        if (rec) {
+          const side = rec.dir > 0 ? 'UP' : 'DOWN';
+          notify(`BTC 5m: next window ${side}`, `Before-open call (unproven) for the ${U.hhmm(open)} window. Model ${pct(rec.pSide)} · buy before the open at or under ${cents(rec.max)}.`);
+          U.toast(`Next window ${side} · before-open call · max ${cents(rec.max)}`);
+          // Price it on the next window's book now and 600 ms later (a few tries if the book is slow).
+          const price = async (tries) => {
+            for (let i = 0; i < tries; i++) {
+              const q = await market.peek(open).catch(() => null);
+              const x = q && (rec.dir > 0 ? q.up : q.dn);
+              if (x) return x;
+              await new Promise(z => setTimeout(z, 700));
+            }
+            return null;
+          };
+          const x = await price(3);
+          if (x) { Object.assign(rec, { ask: x.ask, price: x.price, fee: x.fee, cost: x.cost }); FD.save(); }
+          setTimeout(() => price(2).then(y => {
+            if (!y) return;
+            rec.lagPx = y.price; rec.lagCost = y.cost;
+            if (rec.cost == null) Object.assign(rec, { ask: y.ask, price: y.price, fee: y.fee, cost: y.cost });
+            FD.save(); renderFadeRecords();
+          }), 600);
+        }
+      }
+    } catch (e) {
+      const msg = String(e.message || e);
+      // The last bar can land a second or two late on Binance's side: retry until 25 s after the check time.
+      if (feed.now() >= T + 23000 || !/not closed/.test(msg)) { fadeDone.add(`${open}:${lead}`); app.fade = { w: open, lead, err: msg }; }
+    } finally { fadeBusy = false; renderFade(); renderFadeRecords(); }
+  }
+  // The strip on the main card: the call for the next window (last 2 minutes) or for this window (after it opened).
+  function renderFade() {
+    const el = $('mPre'); if (!el) return;
+    const now = feed.now(), w = E.windowInfo(now);
+    if (feed.isDemo()) { el.hidden = true; return; }
+    const nextRec = FD.forWindow(w.end), curRec = FD.forWindow(w.start);
+    const rec = w.remaining <= 125 && nextRec ? nextRec : curRec;
+    let st = 'none', word = '', txt = '';
+    if (rec) {
+      const side = rec.dir > 0 ? 'UP' : 'DOWN', isNext = rec.w === w.end;
+      const q = isNext && app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 8000 ? (rec.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
+      st = rec.dir > 0 ? 'up' : 'down'; word = side;
+      txt = isNext
+        ? `Next window ${U.hhmm(rec.w)}: before-open call, unproven. Model ${pct(rec.pSide)}. Buy before the open at or under ${cents(rec.max)}${q ? ` (now ${cents(q.price)}${q.price > rec.max ? ', too high: skip' : ''})` : ''}. Opens in ${clock(w.remaining)}.`
+        : `This window's before-open call (unproven): ${side} at ${rec.cost != null ? cents1(rec.cost) : '—'} incl. fee, made ${rec.lead}:00 before the open. Settles in ${clock(w.remaining)}.`;
+    } else if (w.remaining <= 125) {
+      const f = app.fade && app.fade.w === w.end ? app.fade : null;
+      if (!f) txt = w.remaining > 120 ? `Before-open check for the ${U.hhmm(w.end)} window in ${clock(w.remaining - 120)}.` : `Before-open check for the ${U.hhmm(w.end)} window: waiting for Binance's 1-minute bar.`;
+      else if (f.err) txt = `Before-open check (${f.lead}:00 before the open) skipped: ${f.err}.`;
+      else {
+        const side = f.dir > 0 ? 'UP' : 'DOWN';
+        txt = f.withMove ? `No before-open call: the model leans ${side} with a big 10-minute move, which lost money in real bets.` : `No before-open call yet: model ${side} ${pct(f.pSide)}, a call needs ${(100 * f.need).toFixed(1)}%.`;
+        if (f.lead === 2) txt += ` Last check 1:00 before the open (in ${clock(Math.max(0, w.remaining - 60))}).`;
+        else txt = txt.replace('No before-open call yet', 'No before-open call for this window');
+      }
+    }
+    el.hidden = !txt; el.dataset.state = st;
+    $('mPreWord').textContent = word; $('mPreWord').hidden = !word;
+    $('mPreTxt').textContent = txt;
+  }
+  function renderFadeRecords() {
+    const tb = $('fadeTbl'); if (!tb) return;
+    const st = FD.stats(), stake = app.stake;
+    const money = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
+    $('fadeStats').textContent = `${st.n}/${st.target} calls settled${st.open ? `, ${st.open} open` : ''} · won ${st.wins}${st.n ? ` (${Math.round(100 * st.wins / st.n)}%)` : ''} · P&L after fees at the 600 ms price: ${money(st.pnl * stake)} at $${stake} a call${st.avgCost != null ? ` · average entry ${cents1(st.avgCost)}` : ''} · ${st.n < st.target ? 'Unproven' : 'sample complete'} · counting since ${new Date(st.since).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    const part = k => { const x = FD.stats(k); return x.n ? `${x.n} settled, won ${x.wins}, ${money(x.pnl * stake)}` : 'none settled'; };
+    $('fadeSplit').textContent = `Weekend (Sat-Sun UTC): ${part('weekend')} · Weekdays: ${part('weekday')}. Kept apart because weekend calls did better in the history tests; too few calls to filter on yet.`;
+    const rows = FD.state.history.slice(-150).reverse();
+    tb.querySelector('tbody').innerHTML = rows.length ? rows.map(h => `<tr><td>${U.hhmmss(h.t)}</td><td>${U.hhmm(h.w)}${FD.weekend(h.w) ? ' <small>wknd</small>' : ''}</td><td>${h.lead}:00 before</td><td class="${h.dir > 0 ? 'up' : 'down'}">${h.dir > 0 ? 'UP' : 'DOWN'}</td><td>${pct(h.pSide)}</td><td>${cents(h.max)}</td><td>${cents1(h.cost)}</td><td>${h.lagCost != null ? cents1(h.lagCost) : '—'}</td><td class="${h.result === 'win' ? 'res-win' : h.result === 'loss' ? 'res-loss' : ''}">${h.result === 'win' ? 'Won' : h.result === 'loss' ? 'Lost' : h.result === 'n/a' ? 'n/a' : 'Open'}</td><td>${h.pnlPerDollar != null ? money(h.pnlPerDollar * stake) : '—'}</td></tr>`).join('')
+      : '<tr><td colspan="10" class="empty-row">No before-open calls yet. About 15 a day are expected.</td></tr>';
+  }
+  $('fadeCsv').addEventListener('click', async () => { try { await navigator.clipboard.writeText(FD.csv()); U.toast('Before-open calls copied as CSV'); } catch (e) { U.toast('Clipboard blocked by the browser'); } });
+  setInterval(() => { if (!feed.isDemo()) FD.settle(w => market.result(w), feed.now()).then(ch => { if (ch) renderFadeRecords(); }); }, 20000);
+  setTimeout(() => { renderFadeRecords(); FD.settle(w => market.result(w), feed.now()).then(ch => { if (ch) renderFadeRecords(); }); }, 3500);
+  setInterval(renderFade, 1000);
+
   function renderInwInputs() {
     const ev = app.inw, el = $('inwInputs'); if (!el) return;
     if (!ev || ev.err || !ev.x) { el.textContent = ev && ev.err ? `Last check skipped: ${ev.err}.` : 'Waiting for the first check of the window (0:10).'; return; }

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222110619">
-<link rel="stylesheet" href="css/styles.css?v=20261222110619">
+<meta name="build" content="20261222112125">
+<link rel="stylesheet" href="css/styles.css?v=20261222112125">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -65,6 +65,7 @@
         <div class="m-bar-lbl"><span id="mBarL">▲ checks every 10 s, 0:10 to 4:40</span><span>close</span></div>
       </div>
     </div>
+    <div class="m-pre" id="mPre" data-state="none" hidden><b class="m-pre-word" id="mPreWord" hidden></b><span id="mPreTxt"></span></div>
     <div class="m-grid call-only" id="mGrid"></div>
     <div class="m-actions">
       <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
@@ -132,10 +133,10 @@
           <button type="button" data-tf="m15" aria-pressed="false">15m</button>
         </span>
       </h2>
-      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat and signal levels"></canvas></div>
+      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat"></canvas></div>
       <div class="chart-legend">
         <span><i style="background:#e9eef6"></i>Price to beat (Binance equivalent)</span>
-        <span><i style="background:rgba(233,238,246,.25)"></i>Nearest opposing zone</span>
+        <span class="zone-lg"><i style="background:rgba(233,238,246,.25)"></i>Nearest opposing zone (with OB / FVG zones on)</span>
       </div>
     </section>
   </div>
@@ -166,7 +167,14 @@
     <div class="mfresh" id="inwStats"></div>
     <div class="scroll"><table id="inwTbl"><thead><tr><th>Time</th><th>Window</th><th>Called at</th><th>Call</th><th>Model</th><th>Polymarket</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
   </section>
-  <section class="sub" aria-label="Records">
+  <section class="sub" aria-label="Before-open calls">
+    <h2>Before-open calls <span class="tag">Unproven</span>
+      <span class="hist-actions"><button class="btn" type="button" id="fadeCsv">Copy CSV</button></span>
+    </h2>
+    <div class="mfresh" id="fadeStats"></div>
+    <div class="mfresh" id="fadeSplit"></div>
+    <div class="scroll"><table id="fadeTbl"><thead><tr><th>Time</th><th>Window</th><th>Made</th><th>Call</th><th>Model</th><th>Max</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
+  </section>
     <h2>Older before-open model <span class="tag">still logged, not shown on the card</span>
       <span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span>
     </h2>
@@ -195,6 +203,13 @@
           <small>Ranges are 90%. Prices are real taker buys on that side in the stated seconds (average price of that second, or its highest for "cautious"), with the 0.05 × p(1−p) fee. The hold-out weeks had a lower fee in reality; the test charges today's.</small></li>
         <li>So: a small edge if you buy within a few seconds; at hand-clicking speed it is roughly break-even and not proven. The live record below is the real test (200 calls).</li>
         <li>Tried and dropped: resting limit orders (they fill mostly on losing calls: −2.5% to −8.5%); 30–60 s scalps of the Polymarket price (+2.6% at bot speed, about 0% at hand speed); an 8-point rule at any price (more calls, −2.0% at hand speed); a settlement-average fix to the distance input (more accurate, not more profitable).</li>
+      </ul></div>
+      <div><h3>Before-open call (Dec 22, unproven)</h3><ul>
+        <li>2:00 before each window opens, a model on Binance 1-minute bars (moves over 1-60 minutes in units of recent volatility, and taker-buy share) estimates the chance of UP. If it says 54.5% or more for a side, that is the call. If not, it checks again 1:00 before the open and calls at 55% or more. About 15 calls a day.</li>
+        <li>It mostly leans against BTC's recent move. It never calls in the direction of a big last-10-minute move: real Polymarket bets placed that way lost 5-8% after fees.</li>
+        <li>Buy before the open, and only while ask + fee is under the model's chance (the max price shown, about 53-54¢).</li>
+        <li>Tested once on Sep 20-Oct 17 2026, a period it never saw (trained on Binance history Jan 2025-Jul 2026): 424 calls, 57.1% won, average price 52.9¢, fee 0.05 × p(1−p), buying at the first real trade 12 s or more after the signal: ROI +5.6% (90% range −1.5 to +13.2). Buying within 1 s: +6.1%. Together with the comparison work's own test: 1,866 calls, about +5.1% (±4.1). Not proven: the range still includes a loss.</li>
+        <li>Calls are recorded at the ask and again 600 ms later under their own count of 200, with weekend and weekday kept apart.</li>
       </ul></div>
       <div><h3>Older before-open model (Dec 22, still logged in the background)</h3><ul>
         <li><b>No proven edge after fees.</b> Calls are shown and paper-traded so the live record can keep testing, but don't trade real money on them.</li>
@@ -252,14 +267,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222110619"></script>
-<script src="js/engine.js?v=20261222110619"></script>
-<script src="js/data.js?v=20261222110619"></script>
-<script src="js/preopen.js?v=20261222110619"></script>
-<script src="js/inwin.js?v=20261222110619"></script>
-<script src="js/poly.js?v=20261222110619"></script>
-<script src="js/scalp.js?v=20261222110619"></script>
-<script src="js/ui.js?v=20261222110619"></script>
-<script src="js/app.js?v=20261222110619"></script>
+<script src="js/indicators.js?v=20261222112125"></script>
+<script src="js/engine.js?v=20261222112125"></script>
+<script src="js/data.js?v=20261222112125"></script>
+<script src="js/preopen.js?v=20261222112125"></script>
+<script src="js/inwin.js?v=20261222112125"></script>
+<script src="js/fade.js?v=20261222112125"></script>
+<script src="js/poly.js?v=20261222112125"></script>
+<script src="js/scalp.js?v=20261222112125"></script>
+<script src="js/ui.js?v=20261222112125"></script>
+<script src="js/app.js?v=20261222112125"></script>
 </body>
 </html>

@@ -192,9 +192,8 @@
     if (toBeat) lines.push({ p: toBeat, col: '#e9eef6', lbl: 'price to beat (Binance equivalent)', w: 1.6 });
     const live = active && active.status === 'live' ? active : null;
     if (live && live.inv) lines.push({ p: live.inv, col: '#6ea8ff', lbl: 'invalidation' });
-    else if (sameWin && ev.dir !== 0 && ev.invalidation) lines.push({ p: ev.invalidation, col: 'rgba(110,168,255,.6)', lbl: 'invalidation if called' });
     if (live && live.tgt) lines.push({ p: live.tgt, col: '#a98bff', lbl: 'target' });
-    const opp = ev.opposing && sameWin ? ev.opposing : null;
+    const opp = opts.zones && ev.opposing && sameWin ? ev.opposing : null;
     let hi = Math.max(...c.map(x => x.h)), lo = Math.min(...c.map(x => x.l));
     const span0 = hi - lo;
     for (const L of lines) if (Math.abs(L.p - last.c) < span0 * 1.2) { hi = Math.max(hi, L.p); lo = Math.min(lo, L.p); }

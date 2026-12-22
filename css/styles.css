@@ -363,3 +363,15 @@ details.more[open] > summary h2::before { content: '−'; }
 .more-body .sub h2 .tag { margin-left: 0; }
 .filtcard .gates { max-width: 760px; }
 .inw-inputs { max-width: 760px; }
+
+/* ---------- before-open call strip (main card) ---------- */
+.m-pre { margin-top: 12px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 14px; line-height: 1.45; color: var(--mute); border-top: 1px dashed rgba(255, 255, 255, .18); padding-top: 10px; }
+.m-pre[hidden] { display: none; }
+.m-pre[data-state="up"], .m-pre[data-state="down"] { color: var(--ink); }
+.m-pre-word { font: 800 15px var(--mono); padding: 2px 10px; border-radius: 7px; color: #08110c; }
+.m-pre[data-state="up"] .m-pre-word { background: var(--up); }
+.m-pre[data-state="down"] .m-pre-word { background: var(--down); color: #fff; }
+.m-pre[data-state="up"] .m-pre-word::after { content: ' ▲'; font-size: .8em; }
+.m-pre[data-state="down"] .m-pre-word::after { content: ' ▼'; font-size: .8em; }
+.m-pre-word[hidden] { display: none; }
+#fadeTbl small { color: var(--dim); }
