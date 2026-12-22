@@ -121,8 +121,9 @@
       const e = pUp == null || settled ? null : (dir > 0 ? pUp : 1 - pUp) - quote.cost;
       const el = $(`pm${side}Edge`);
       el.textContent = `+${(100 * quote.fee).toFixed(2)}¢ fee · ${settled ? 'settling' : e == null ? 'edge —' : `edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢`}`;
-      el.className = 'num ' + (e != null && e >= minEdge ? 'pos' : 'neg');
-      if (e != null && e >= minEdge && (!best || e > best.e)) best = { box, e };
+      const good = e != null && e >= minEdge && e <= 0.15;
+      el.className = 'num ' + (good ? 'pos' : 'neg');
+      if (good && (!best || e > best.e)) best = { box, e };
     }
     if (best) best.box.classList.add('best');
   }

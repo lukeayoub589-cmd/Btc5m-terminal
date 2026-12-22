@@ -366,9 +366,14 @@
       else if (q.price < 0.05 || q.price > 0.95) { ok = false; detail = `side priced ${(100 * q.price).toFixed(1)}¢: market has all but settled`; }
       else {
         const edge = pWin - q.cost;
-        ok = edge >= minEdge;
+        // An "edge" over 15¢ means the market strongly disagrees. Polymarket traders see the live Chainlink
+        // price and we don't, so treat that as information against the call. Our historical calls were
+        // almost never priced like this (85 of 90 cost 55¢+ in the first minute).
+        const disagree = edge > 0.15;
+        ok = edge >= minEdge && !disagree;
         ev.edge = { pWin, price: q.price, fee: q.fee, cost: q.cost, edge, src: q.src || 'live', depth: q.depth };
-        detail = `win ${(100 * pWin).toFixed(1)}% vs cost ${(100 * q.cost).toFixed(1)}¢ → ${edge >= 0 ? '+' : '−'}${Math.abs(100 * edge).toFixed(1)}¢${ok ? '' : ` (need +${(100 * minEdge).toFixed(1)}¢)`}`;
+        detail = disagree ? `market strongly disagrees (prices this side at ${(100 * q.price).toFixed(0)}¢ vs our ${(100 * pWin).toFixed(0)}%)`
+          : `win ${(100 * pWin).toFixed(1)}% vs cost ${(100 * q.cost).toFixed(1)}¢ → ${edge >= 0 ? '+' : '−'}${Math.abs(100 * edge).toFixed(1)}¢${ok ? '' : ` (need +${(100 * minEdge).toFixed(1)}¢)`}`;
       }
     }
     ev.gates = ev.gates.filter(g => g.id !== 'edge');

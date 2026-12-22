@@ -43,6 +43,7 @@ One answer for right now, updated twice a second:
 - **Open on Polymarket** goes straight to the right market (the next one during GET READY).
 - **Buy/sell pressure**: taker buy vs sell share over the last 5 minutes and the order-book imbalance near the price. This is context. The model already uses it, and it *fades* it: heavy buying at this horizon slightly favours DOWN.
 - Near-settled sides (under 5¢ or over 95¢) never show an edge or pass the odds gate.
+- If the market prices our side more than 15¢ below our win chance, the call is blocked as "market strongly disagrees": Polymarket traders see the live Chainlink price and we don't. In the priced history, 85 of 90 calls cost 55¢ or more in the first minute, so a real call almost never looks like that.
 
 ## Live log, P&L and alerts
 
