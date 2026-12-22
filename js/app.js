@@ -636,9 +636,12 @@
   // "Only calls at or under the max price" and "priced 12 s after the call" next to the main 600 ms number.
   function extraLine(st, stake) {
     const m = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x * stake).toFixed(2)}`;
+    // Return per call with a 90% range (normal approximation), once there are 20 settled calls.
+    const pc = x => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(1)}%`;
+    const r = st.rets && st.rets.length >= 20 ? (() => { const n = st.rets.length, mu = st.rets.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(st.rets.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1)), h = 1.645 * sd / Math.sqrt(n); return ` · return per call ${pc(mu)} (90% range ${pc(mu - h)} to ${pc(mu + h)}${mu - h > 0 ? '' : ', could be zero or a loss'})`; })() : '';
     const a = st.nMax ? ` · only calls at or under the max price: ${st.nMax}, won ${st.winsMax}, ${m(st.pnlMax)}` : '';
     const b = st.n12 ? ` · priced 12 s after the call (hand speed): ${m(st.pnl12)} over ${st.n12}` : '';
-    return a + b;
+    return r + a + b;
   }
   function renderInwRecords() {
     renderInwInputs();

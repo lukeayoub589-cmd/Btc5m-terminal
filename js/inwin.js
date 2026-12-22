@@ -174,7 +174,7 @@
     const n = s.length, wins = s.filter(h => h.result === 'win').length;
     const pnl = s.reduce((a, h) => a + h.pnlPerDollar, 0); // per $1 a call
     const costs = s.map(h => h.lagCost ?? h.cost).filter(Number.isFinite);
-    return { ...extra(s), n, wins, pnl, avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => !h.demo && h.result == null).length, target: PAPER_TARGET, since: state.since };
+    return { ...extra(s), rets: s.map(h => h.pnlPerDollar), n, wins, pnl, avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => !h.demo && h.result == null).length, target: PAPER_TARGET, since: state.since };
   }
   function csv() {
     const head = 'time_utc,window_utc,check_s,side,model_chance,polymarket_mid_side,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,price_12s,cost_12s,seconds_to_12s_price,at_or_under_max';

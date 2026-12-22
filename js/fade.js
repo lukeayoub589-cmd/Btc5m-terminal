@@ -116,7 +116,7 @@
   function stats(only) {
     const s = state.history.filter(h => (h.result === 'win' || h.result === 'loss') && h.pnlPerDollar != null && (only == null || weekend(h.w) === (only === 'weekend')));
     const costs = s.map(h => h.lagCost ?? h.cost);
-    return { ...extra(s), n: s.length, wins: s.filter(h => h.result === 'win').length, pnl: s.reduce((a, h) => a + h.pnlPerDollar, 0), avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => h.result == null).length, target: 200, since: state.since };
+    return { ...extra(s), rets: s.map(h => h.pnlPerDollar), n: s.length, wins: s.filter(h => h.result === 'win').length, pnl: s.reduce((a, h) => a + h.pnlPerDollar, 0), avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => h.result == null).length, target: 200, since: state.since };
   }
   function csv() {
     const iso = t => new Date(t).toISOString();
