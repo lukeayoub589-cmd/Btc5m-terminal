@@ -362,3 +362,4 @@ details.more[open] > summary h2::before { content: '−'; }
 .more-body .sub h2 .tag, .more-body .sub h2 .hist-actions { text-transform: none; letter-spacing: 0; }
 .more-body .sub h2 .tag { margin-left: 0; }
 .filtcard .gates { max-width: 760px; }
+.inw-inputs { max-width: 760px; }

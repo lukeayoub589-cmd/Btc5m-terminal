@@ -2,7 +2,7 @@
  * tracking, persistence, demo fallback, and wiring between DATA, ENGINE, POLY, SCALP and UI. */
 (function () {
   'use strict';
-  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP;
+  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP, I = window.INWIN;
   const $ = id => document.getElementById(id);
   const REFRESH = 15000;
   const KEY = 'btc5m.terminal.v1';
@@ -33,7 +33,7 @@
     onTick(p, t) {
       app.livePx = p; app.tickAt = Date.now();
       renderPrice();
-      if (mgr.tick(p, t)) { U.toast(`Signal invalidated: BTC traded through ${U.px(mgr.state.active.inv)}`); persist(); renderAll(); }
+      if (mgr.tick(p, t)) { persist(); renderRecords(); }
     },
     onStatus(s) {
       const dot = $('feedDot'), txt = $('feedTxt');
@@ -44,7 +44,7 @@
   });
 
   // ---------------------------------------------------------------- Polymarket odds + Chainlink settlement price
-  const market = P.createMarket({ stake: () => app.stake, onUpdate: st => { renderMarket(); if (st.ok && st.book) S.record(st.book, st.wStart, Date.now()); } });
+  const market = P.createMarket({ stake: () => app.stake, onUpdate: st => { renderMarket(); if (st.ok && st.book) { S.record(st.book, st.wStart, Date.now()); I.addMid(st.wStart, st.book.up, st.book.dn, feed.now()); } } });
 
   // Price to beat, best source first:
   //  1. official: Polymarket's published priceToBeat (or the previous window's finalPrice) from Gamma;
@@ -287,7 +287,9 @@
     const now = feed.now(), w = E.windowInfo(now);
     const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
     const ptb = currentPtb(), cl = clNow();
-    const pUp = ev ? ev.pUp : null;
+    const iw = app.mode === 'standard' && app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
+    const pUp = iw ? iw.pUp : ev ? ev.pUp : null;
+    $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : 'model + current distance + time left';
     const qq = quotes(ev, now);
     const mktUp = qq && qq.up && qq.dn ? Math.min(0.99, Math.max(0.01, (qq.up.price + (1 - qq.dn.price)) / 2)) : qq && qq.up ? qq.up.price : null;
     U.renderWindow({ ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
@@ -308,7 +310,8 @@
     renderMarket();
     drawChart();
   }
-  function drawChart() { U.drawChart($('chart'), app.data, app.ev, app.tf, app.livePx, mgr.state.active, { zones: app.zones }); }
+  // The older model's call levels are not drawn: its calls are no longer shown on the card.
+  function drawChart() { U.drawChart($('chart'), app.data, app.ev, app.tf, app.livePx, null, { zones: app.zones }); }
 
   // ---------------------------------------------------------------- evaluation loop
   async function cycle(manual) {
@@ -335,10 +338,9 @@
       fetchResults(now);
       if (events.includes('issued')) {
         const s = mgr.state.active;
-        U.toast(`${s.dir > 0 ? 'UP' : 'DOWN'} · grade ${s.grade}${s.late ? ' · late' : ''}${s.cost ? ` · entry ${(100 * s.cost).toFixed(1)}¢ incl. fee` : ''}`);
-        if (!s.late) notify(`BTC 5m: ${s.dir > 0 ? 'UP' : 'DOWN'}`, `Grade ${s.grade} · fill ${s.cost ? (100 * s.cost).toFixed(1) + '¢' : '—'}`);
+        // The older before-open model keeps logging in the background (Details); calls and alerts come from js/inwin.js.
         lagFill(s, () => market.refresh(feed.now()).then(() => market.quote(s.dir)));
-      } else if (events.includes('invalidated')) U.toast(`Signal invalidated: ${mgr.state.active.endReason}`);
+      }
       persist();
       app.lastErr = null;
       $('errBanner').classList.remove('show');
@@ -421,7 +423,7 @@
     else if (L) app.readyLock = { w: w.end, ev: { ...ev, grade: L.ev.grade, held: true } };
     if (!feed.isDemo() && !app.peeking && (!nq || now - nq.t > 2000)) {
       app.peeking = true;
-      market.peek(w.end).then(q => { if (q) app.nextQ = { ...q, w: w.end, t: feed.now() }; }).catch(() => {}).finally(() => { app.peeking = false; });
+      market.peek(w.end).then(q => { if (q) { app.nextQ = { ...q, w: w.end, t: feed.now() }; I.addMid(w.end, q.up, q.dn, feed.now()); } }).catch(() => {}).finally(() => { app.peeking = false; });
     }
     // Record the paper entry in the last 20 s if the call still beats the next market's price.
     const lock = app.readyLock && app.readyLock.w === w.end ? app.readyLock.ev : null;
@@ -437,14 +439,95 @@
         const rec = mgr.issuePre(sig);
         if (rec) {
           persist(); renderRecords();
-          notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window`, `Grade ${sig.grade} · max ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
           lagFill(rec, () => market.peek(w.end).then(x => x && (sig.dir > 0 ? x.up : x.dn)));
         }
       }
     }
-    if (lock && app.alerts && (lock.grade === 'A+' || lock.grade === 'A') && w.remaining <= 30 && warned !== w.end) { warned = w.end; beep(); }
   }
   setInterval(previewTick, 1000);
+
+  // ---------------------------------------------------------------- in-window model: checks, calls, records
+  app.inw = null;
+  const inwDone = new Set(); let inwBusy = false;
+  async function inwTick() {
+    if (feed.isDemo() || inwBusy) return;
+    const now = feed.now(), w = E.windowInfo(now), el = (now - w.start) / 1000;
+    const s = I.CHECKS.find(c => el >= c + 0.4 && el < c + 8 && !inwDone.has(`${w.start}:${c}`));
+    if (s == null) return;
+    inwDone.add(`${w.start}:${s}`); inwBusy = true;
+    try {
+      const k = await I.klines(w.start);
+      const ev = I.features(k, w.start, s, feed.now()); ev.w = w.start; ev.s = s;
+      const call = I.decide(ev, feeRate());
+      app.inw = ev;
+      if (call && !I.forWindow(w.start, false)) {
+        const st = market.state;
+        const q = st.ok && st.wStart === w.start && feed.now() - st.t < 6000 ? market.quote(call.dir) : null;
+        if (!q) ev.why = 'Polymarket order book not fresh';
+        else {
+          const r = feeRate();
+          const rec = I.issue({ t: feed.now(), w: w.start, s, dir: call.dir, pSide: call.pSide, mk: call.mk, edge: call.edge, pUp: ev.pUp, ask: q.ask, price: q.price, fee: q.fee, cost: q.cost, max: I.maxPrice(call.pSide, r), btc: ev.btc, stake: app.stake, feeRate: r });
+          if (rec) {
+            const side = rec.dir > 0 ? 'UP' : 'DOWN';
+            notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
+            U.toast(`${side} · model ${pct(rec.pSide)} vs ${cents(rec.mk)} · max ${cents(rec.max)}`);
+            setTimeout(() => market.refresh(feed.now()).then(() => market.quote(rec.dir)).then(q2 => { if (q2) { rec.lagPx = q2.price; rec.lagCost = q2.cost; I.save(); renderInwRecords(); } }).catch(() => {}), 600);
+          }
+        }
+      }
+    } catch (e) { app.inw = { w: w.start, s, err: `BTC 1-second data failed (${e.message || e})` }; }
+    finally { inwBusy = false; if (app.mode === 'standard') renderMain(); renderWindowCard(); renderInwRecords(); }
+  }
+  // Background tabs: browsers slow page timers to about once a minute after a few minutes hidden, which would skip
+  // the 10-second checks. A tiny worker's timer isn't slowed that way, so it drives the checks; the page timer is
+  // the fallback if workers are blocked. (A phone that suspends the browser entirely still can't be helped.)
+  let tickers = 0;
+  try {
+    const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 400);'], { type: 'text/javascript' })));
+    let bookBusy = false;
+    wk.onmessage = () => {
+      tickers++; inwTick(); peekTick();
+      // Keep the order book fresh while the tab is hidden (the page's own 2 s refresh is throttled there).
+      if (document.hidden && !feed.isDemo() && !bookBusy && feed.now() - (market.state.t || 0) > 1800) { bookBusy = true; market.refresh(feed.now()).catch(() => {}).finally(() => { bookBusy = false; }); }
+    };
+  } catch (e) { /* no workers: page timers only */ }
+  setInterval(() => { if (!tickers) { inwTick(); peekTick(); } tickers = 0; }, 1200);
+  // Polymarket's price for the next window before it opens (the model's 30-40 s-ago input at 0:10-0:30).
+  function peekTick() {
+    if (feed.isDemo()) return;
+    const now = feed.now(), w = E.windowInfo(now);
+    if (w.remaining > 42 || app.peeking) return;
+    if (app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 1800) return;
+    app.peeking = true;
+    market.peek(w.end).then(q => { if (q) { app.nextQ = { ...q, w: w.end, t: feed.now() }; I.addMid(w.end, q.up, q.dn, feed.now()); } }).catch(() => {}).finally(() => { app.peeking = false; });
+  }
+  setInterval(() => { if (!feed.isDemo()) I.settle(w => market.result(w), feed.now()).then(ch => { if (ch) renderInwRecords(); }); }, 20000);
+  function renderInwInputs() {
+    const ev = app.inw, el = $('inwInputs'); if (!el) return;
+    if (!ev || ev.err || !ev.x) { el.textContent = ev && ev.err ? `Last check skipped: ${ev.err}.` : 'Waiting for the first check of the window (0:10).'; return; }
+    const x = ev.x, f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+    const rows = [
+      ['Checked at', `${U.hhmm(ev.w)} window, ${clock(ev.s)}`],
+      ['Polymarket UP price (10 s average of the order-book mid)', cents1(ev.mu)],
+      ['Its change since 30-40 s earlier', `${(x.dmu10 * 10 >= 0 ? '+' : '−') + Math.abs(x.dmu10 * 10).toFixed(1)}¢`],
+      ['BTC since the open, in volatility units', f2(x.z)],
+      ['BTC momentum 5 / 15 / 30 / 60 s (volatility units)', `${f2(x.m5)} / ${f2(x.m15)} / ${f2(x.m30)} / ${f2(x.m60)}`],
+      ['Binance taker-buy share 15 / 60 s', `${Math.round(100 * (x.tb15 + 0.5))}% / ${Math.round(100 * (x.tb60 + 0.5))}%`],
+      ['Model chance of UP', pct(ev.pUp)],
+    ];
+    el.innerHTML = rows.map(([k, v]) => `<span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b>`).join('');
+  }
+  function renderInwRecords() {
+    renderInwInputs();
+    const st = I.stats(), stake = app.stake;
+    const money = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
+    $('inwStats').textContent = `${st.n}/${st.target} calls settled${st.open ? `, ${st.open} open` : ''} · won ${st.wins}${st.n ? ` (${Math.round(100 * st.wins / st.n)}%)` : ''} · P&L after fees at the 600 ms price: ${money(st.pnl * stake)} at $${stake} a call${st.avgCost != null ? ` · average entry ${cents1(st.avgCost)}` : ''} · ${st.n < st.target ? 'Unproven' : 'sample complete'} · counting since ${new Date(st.since).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    const rows = I.state.history.filter(h => !h.demo).slice(-150).reverse();
+    $('inwTbl').querySelector('tbody').innerHTML = rows.length ? rows.map(h => `<tr><td>${U.hhmmss(h.t)}</td><td>${U.hhmm(h.w)}</td><td>${clock(h.s)}</td><td class="${h.dir > 0 ? 'up' : 'down'}">${h.dir > 0 ? 'UP' : 'DOWN'}</td><td>${pct(h.pSide)}</td><td>${cents(h.mk)}</td><td>${cents1(h.cost)}</td><td>${h.lagCost != null ? cents1(h.lagCost) : '—'}</td><td class="${h.result === 'win' ? 'res-win' : h.result === 'loss' ? 'res-loss' : ''}">${h.result === 'win' ? 'Won' : h.result === 'loss' ? 'Lost' : h.result === 'n/a' ? 'n/a' : 'Open'}</td><td>${h.pnlPerDollar != null ? money(h.pnlPerDollar * stake) : '—'}</td></tr>`).join('')
+      : '<tr><td colspan="10" class="empty-row">No calls yet. A call is made when, at a 10-second check, the model beats Polymarket\'s price plus the fee by 15 points on a side priced 55-85¢.</td></tr>';
+  }
+  $('inwCsv').addEventListener('click', async () => { try { await navigator.clipboard.writeText(I.csv()); U.toast('In-window calls copied as CSV'); } catch (e) { U.toast('Clipboard blocked by the browser'); } });
+  setTimeout(() => { renderInwRecords(); I.settle(w => market.result(w), feed.now()).then(ch => { if (ch) renderInwRecords(); }); }, 3000);
 
   // ---------------------------------------------------------------- main card
   // Highest price worth paying: p + fee(p) = win chance − min edge, with fee = r·p·(1−p).
@@ -462,92 +545,67 @@
   const clock = s => E.fmtClock(Math.ceil(Math.max(0, s)));
 
   function timerText(w) {
+    if (app.mode === 'standard') {
+      const el = w.elapsed, nx = I.CHECKS.find(c => c > el - 0.4);
+      if (el < 10) return `First check in ${clock(10 - el)}`;
+      if (nx != null && !I.forWindow(w.start, feed.isDemo())) return `Next check in ${clock(nx - el)} · closes in ${clock(w.remaining)}`;
+      return `Window closes in ${clock(w.remaining)}`;
+    }
     if (w.remaining <= PRE) return `Next window opens in ${clock(w.remaining)}`;
     if (w.elapsed <= 45) return `Entry open: ${clock(45 - w.elapsed)} left`;
     return `Entry closed, next call in ${clock(w.remaining - PRE)}`;
   }
 
-  // The model's lean for the window the card is about, next to Polymarket's price. Not a call: a call also needs
-  // grade B or better, every filter passed and a price worth paying.
-  function leanFor(now, w, ev) {
-    if (w.remaining <= PRE && app.preview && app.preview.w === w.end) {
-      const p = app.preview.ev; if (!p || p.dir === 0 || p.pWinOpen == null) return 'Next window: model has no lean';
-      const nq = app.nextQ && app.nextQ.w === w.end ? (p.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
-      return `Next window: model leans ${p.dir > 0 ? 'UP' : 'DOWN'} ${Math.round(100 * p.pWinOpen)}% · Polymarket charges ${nq ? cents(nq.price) : '—'} · lean, not a call`;
-    }
-    if (!ev || ev.pUp == null) return '';
-    const dir = ev.pUp >= 0.5 ? 1 : -1, p = dir > 0 ? ev.pUp : 1 - ev.pUp;
-    const q = quotes(ev, now), side = q && (dir > 0 ? q.up : q.dn);
-    return `This window: model leans ${dir > 0 ? 'UP' : 'DOWN'} ${Math.round(100 * p)}% · Polymarket charges ${side ? cents(side.price) : '—'} · lean, not a call`;
+  const pct = x => x == null || !Number.isFinite(x) ? '—' : `${Math.round(100 * x)}%`;
+  const pts = x => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(1)} pts`;
+  // The model's latest read of the current window next to Polymarket's price. Not a call: a call needs the
+  // model's chance for a side to beat Polymarket's price plus the fee by 15 points (side priced 55-85c) at a 10-second check.
+  function leanFor(w) {
+    const ev = app.inw && app.inw.w === w.start ? app.inw : null;
+    if (!ev) return w.elapsed < 10 ? '' : 'Model: waiting for its first check';
+    if (ev.err) return `Model: last check skipped (${ev.err})`;
+    const dir = ev.pUp >= 0.5 ? 1 : -1, side = dir > 0 ? 'UP' : 'DOWN';
+    return `Model ${side} ${pct(dir > 0 ? ev.pUp : 1 - ev.pUp)} · Polymarket ${side} ${cents(dir > 0 ? ev.mu : 1 - ev.mu)} · as of ${clock(ev.s)}`;
   }
   function standardCard(now, w) {
-    const r = feeRate();
-    const a = mgr.state.active;
-    const live = a && a.status === 'live' && a.wStart === w.start ? a : null;
-    const pend = mgr.state.history.find(h => h.status === 'pending' && h.wStart === w.end && !!h.demo === feed.isDemo());
-    const lock = app.readyLock && app.readyLock.w === w.end && w.remaining <= PRE ? app.readyLock.ev : null;
-    const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
     const C = { state: 'wait', word: 'WAIT', forTxt: winLbl(w.start), why: '', tags: [], max: null, now: null, grid: [], link: market.state.market && market.state.market.slug, dir: 0 };
-    if (live) {
-      const side = live.dir > 0 ? 'UP' : 'DOWN';
-      const pWin = ev && ev.pUp != null ? (live.dir > 0 ? ev.pUp : 1 - ev.pUp) : live.pWin;
-      const max = pWin != null ? maxPrice(pWin, r) : null;
-      const q = feed.isDemo() ? quotes(ev, now) && quotes(ev, now)[live.dir > 0 ? 'up' : 'dn'] : market.quote(live.dir);
-      const pxNow = q ? q.price : null;
-      const age = (now - Math.max(live.t, live.wStart)) / 1000, dk = E.decay(age, 'standard');
-      const mktP = pxNow != null ? pxNow : null; // what the market charges for our side ≈ its chance for it
+    if (feed.isDemo()) { C.why = 'Calls need live Binance and Polymarket data.'; return C; }
+    const ev = app.inw && app.inw.w === w.start ? app.inw : null;
+    const rec = I.forWindow(w.start, false);
+    if (rec) {
+      const side = rec.dir > 0 ? 'UP' : 'DOWN';
+      const q = market.state.wStart === w.start ? market.quote(rec.dir) : null;
+      const pNow = ev && !ev.err ? (rec.dir > 0 ? ev.pUp : 1 - ev.pUp) : null;
+      const mkNow = ev && !ev.err ? (rec.dir > 0 ? ev.mu : 1 - ev.mu) : null;
+      C.state = rec.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = rec.dir;
+      C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
+      const chase = q && rec.max != null && q.price > rec.max;
+      C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket ${cents(rec.mk)} plus the fee.`
+        + (pNow != null && pNow < rec.pSide - 0.1 ? ` The model now says ${pct(pNow)}.` : '')
+        + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(rec.max)}.`);
+      C.tags = [`Called at ${clock(rec.s)}`, `Edge ${pts(rec.edge)}`];
+      C.max = rec.max; C.now = q ? q.price : null;
       C.grid = [
-        ['Entered', `${live.entryRel != null ? (live.entryRel <= 0 ? `${-live.entryRel}s before open` : `${live.entryRel}s after open`) : '—'}${live.cost ? ` · ${cents1(live.mktPx)} + ${cents1(live.fee)} fee` : ''}`],
-        ['Chance now: model / market', `${pWin != null ? Math.round(100 * pWin) + '%' : '—'} / ${mktP != null ? Math.round(100 * mktP) + '%' : '—'}`],
-        ['Grade / confidence', `${live.grade} · ${Math.round(live.conf * dk.k)}%`],
-        ['Invalidation (BTC, Binance)', U.px(live.inv)],
+        ['Model chance: at call / now', `${pct(rec.pSide)} / ${pct(pNow)}`],
+        ['Polymarket: at call / now', `${cents(rec.mk)} / ${cents(mkNow)}`],
+        ['Paper entry (ask + fee)', `${cents1(rec.cost)}${rec.lagCost != null ? ` · ${cents1(rec.lagCost)} at +600 ms` : ''}`],
+        ['BTC at the call (Binance)', U.px(rec.btc)],
       ];
-      // Only an in-window (late) call flips to "don't chase"; a call bought before the open stays on screen to hold.
-      if (live.late && max != null && pxNow != null && pxNow > max && w.elapsed <= 45) {
-        C.why = `${side} now costs ${cents(pxNow)}, above the ${cents(max)} the edge is worth. Don't chase.`;
-        C.tags = [`${side} called`, 'Too late'];
-        C.grid = [];
-      } else {
-        C.state = live.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = live.dir;
-        C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
-        // Say plainly when the call no longer matches the live numbers, so the card never contradicts the panel below.
-        const turned = pWin != null && pWin < 0.5;
-        C.why = `${live.late ? 'Called after the open' : 'Called before the open'}${turned ? `; the model now gives ${side} only ${Math.round(100 * pWin)}%` : ''}.`;
-        C.tags = [`Grade ${live.grade}`, live.late ? 'Late' : 'Before open'];
-        if (live.late) { C.max = max; C.now = pxNow; } else { C.max = live.cost; C.maxLbl = 'Entry'; C.now = pxNow; }
-      }
       return C;
     }
-    const pre = pend || (lock && lock.dir !== 0 && ['A+', 'A', 'B'].includes(lock.grade) ? lock : null);
-    if (pre) {
-      const dir = pre.dir, side = dir > 0 ? 'UP' : 'DOWN';
-      const pWin = pend ? pend.pWin : lock.pWinOpen;
-      const max = maxPrice(pWin, r);
-      const nq = app.nextQ && app.nextQ.w === w.end ? (dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
-      const pxNow = nq ? nq.price : (pend ? pend.mktPx : null);
-      C.link = app.nextQ && app.nextQ.slug;
-      C.forTxt = `Next window: ${winLbl(w.end)}`;
-      if (!pend && pxNow != null && max != null && pxNow > max) {
-        C.why = `Next window leans ${side} (grade ${lock.grade}), but the market already charges ${cents(pxNow)}, above the ${cents(max)} max. Already priced in.`;
-        C.tags = ['Already priced in'];
-        return C;
-      }
-      C.state = dir > 0 ? 'up' : 'down'; C.word = side; C.dir = dir; C.next = true; C.max = max; C.now = pxNow;
-      C.why = pend ? `Entry logged ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee.` : `Buy at or under ${cents(max)} before the open.`;
-      C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before open'];
-      C.grid = [['Chance to win', `${Math.round(100 * pWin)}%`], ['Opens in', clock(w.remaining)], ['Polymarket price now', cents1(pxNow)]];
-      return C;
+    C.lean = leanFor(w);
+    const el = w.elapsed;
+    if (el < 10) C.why = 'The first check is at 0:10, then every 10 seconds to 4:40.';
+    else if (el >= 281) C.why = 'No call this window. The next window\'s first check is at 0:10.';
+    else if (!ev) C.why = 'Waiting for the next check.';
+    else if (ev.err) C.why = `The ${clock(ev.s)} check was skipped: ${ev.err}.`;
+    else if (ev.why) C.why = `No call: ${ev.why}.`;
+    else if (ev.best) {
+      const b = ev.best, side = b.dir > 0 ? 'UP' : 'DOWN';
+      C.why = b.edge >= I.MODEL.margin && !b.inBand ? `No call: ${side} has the edge but Polymarket prices it at ${cents(b.mk)}, outside 55-85¢.`
+        : `No call yet. Best side ${side}: ${pts(b.edge)} after the fee; a call needs +${(100 * I.MODEL.margin).toFixed(0)} on a side priced 55-85¢.`;
     }
-    C.lean = leanFor(now, w, ev);
-    // WAIT: the one main reason.
-    if (w.remaining <= PRE && app.preview && app.preview.w === w.end) {
-      const p = app.preview.ev, f = p.blocked && p.blocked.find(g => g.id !== 'timing');
-      C.forTxt = `Next window: ${winLbl(w.end)}`;
-      C.why = p.dir === 0 ? 'Next window: no clear lean.' : !['A+', 'A', 'B'].includes(p.grade) ? `Next window leans ${p.dir > 0 ? 'UP' : 'DOWN'} but only grade ${p.grade} (needs B).` : f ? `Next window: ${f.fail}.` : 'Next window: waiting for the price check.';
-    } else if (ev) {
-      const f = ev.blocked.find(g => g.id !== 'timing');
-      C.why = w.elapsed > 45 ? 'Entries for this window are closed.' : ev.dir === 0 ? 'No clear lean this window.' : f ? `${f.fail}.` : !['A+', 'A', 'B'].includes(ev.grade) ? `Grade ${ev.grade} is too weak (needs B).` : 'Waiting for the next check.';
-    } else C.why = 'Evaluating…';
+    else C.why = 'Waiting for the next check.';
     return C;
   }
 
@@ -639,14 +697,15 @@
     $('mGrid').innerHTML = C.grid.map(([k, v]) => `<div><span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b></div>`).join('');
     $('mTimer').textContent = app.mode === 'scalp' && isCall ? `Window closes in ${clock(w.remaining)}` : timerText(w);
     $('mFill').style.width = `${(w.elapsed / 300) * 100}%`;
-    $('mCut').style.left = `${(45 / 300) * 100}%`;
+    $('mCut').style.left = `${((app.mode === 'standard' ? 10 : 45) / 300) * 100}%`;
+    $('mBarL').textContent = app.mode === 'standard' ? '▲ checks every 10 s, 0:10 to 4:40' : '▲ 0:45 entry cutoff';
     $('mPaper').textContent = U.paperLine(app.mode, mgr, S, feed.isDemo());
     $('actBtn').href = C.link ? `https://polymarket.com/event/${C.link}` : 'https://polymarket.com/crypto/5M';
     $('iEntered').hidden = !(C.buttons && C.buttons.entered);
     $('iSold').hidden = !(C.buttons && C.buttons.sold);
     // Header countdown for the next window's call (last 30 s).
     const hn = $('hdrNext'), lk = app.readyLock && app.readyLock.w === w.end ? app.readyLock.ev : null;
-    if (app.mode === 'standard' && lk && w.remaining <= 30 && lk.dir !== 0 && ['A+', 'A', 'B'].includes(lk.grade)) {
+    if (false && lk) {
       hn.hidden = false; hn.className = 'hdr-next ' + (lk.dir > 0 ? 'up' : 'down');
       hn.textContent = `Next ${lk.dir > 0 ? 'UP' : 'DOWN'} ${lk.grade} · ${clock(w.remaining)}`;
     } else hn.hidden = true;
@@ -729,11 +788,19 @@
     $('realForm').hidden = true; renderMain(); renderRecords();
   });
 
+  // Seconds to the model's next 10-second check (standard mode, live data); the header ring shows it.
+  function nextCheck(now) {
+    if (app.mode !== 'standard' || feed.isDemo()) return null;
+    const w = E.windowInfo(now), el = w.elapsed, nx = I.CHECKS.find(c => c > el - 0.4);
+    if (nx != null) return { left: Math.max(0, nx - el), span: 10 };
+    return { left: Math.max(0, 310 - el), span: 30 };
+  }
   // ---------------------------------------------------------------- UI clocks
   setInterval(() => {
     const now = feed.now();
-    const left = Math.max(0, app.nextAt - now);
-    $('refreshArc').style.strokeDashoffset = String(62.83 * (1 - left / (app.step || REFRESH)));
+    const nc = nextCheck(now);
+    const left = nc ? nc.left * 1000 : Math.max(0, app.nextAt - now);
+    $('refreshArc').style.strokeDashoffset = String(62.83 * (1 - left / (nc ? nc.span * 1000 : (app.step || REFRESH))));
     renderWindowCard();
     const a = mgr.state.active;
     if (a && a.status === 'live') {
@@ -753,7 +820,8 @@
       el.textContent = `trade ${fmtAge(ag.trade)} · book ${fmtAge(ag.book)}`;
       el.className = 'ages num' + (ag.trade >= 10 || ag.book >= 10 ? ' bad' : '');
     } else $('ages').hidden = true;
-    $('refreshTxt').textContent = `${Math.ceil(Math.max(0, app.nextAt - now) / 1000)}s`;
+    const nc2 = nextCheck(now);
+    $('refreshTxt').textContent = `${Math.ceil(nc2 ? nc2.left : Math.max(0, app.nextAt - now) / 1000)}s`;
   }, 250);
   setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 2000);
 
