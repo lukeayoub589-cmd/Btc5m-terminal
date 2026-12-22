@@ -595,6 +595,32 @@
   window.addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#histTbl', mgr.state.history.map(h => ({ Time: new Date(h.t).toLocaleString(), Call: h.dir > 0 ? 'UP' : 'DOWN', Grade: h.grade, Confidence: h.conf + '%', Entry: h.price, Invalidation: h.inv, Status: h.status, Result: h.result || 'pending' }))));
   const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
 
+  // ---------------------------------------------------------------- auto-update
+  // Every 60 s, check whether a newer version has been published. If so, reload: right away when no call is
+  // live, otherwise after the entry window (history and settings are kept in localStorage).
+  const BUILD = (document.querySelector('meta[name="build"]') || {}).content || '0';
+  let pendingUpdate = false;
+  async function checkUpdate() {
+    if (location.protocol === 'file:') return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      // Reload at most once per published version, so a stale cached page can never loop.
+      if (j.v && j.v !== BUILD && sessionStorage.getItem('btc5m.reloadedFor') !== j.v) { pendingUpdate = j.v; }
+    } catch (e) { /* offline: try again next minute */ }
+    if (pendingUpdate) {
+      const w = E.windowInfo(feed.now()), live = mgr.state.active && mgr.state.active.status === 'live';
+      if (!live || (w.elapsed > 60 && w.remaining > 45)) {
+        U.toast('New version published. Updating…', 'up');
+        persist();
+        sessionStorage.setItem('btc5m.reloadedFor', pendingUpdate);
+        setTimeout(() => location.reload(), 1500);
+      }
+    }
+  }
+  setInterval(checkUpdate, 60e3); setTimeout(checkUpdate, 5000);
+
   // ---------------------------------------------------------------- boot
   setMode(app.mode);
   document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tf === app.tf)));

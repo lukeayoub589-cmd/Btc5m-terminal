@@ -167,6 +167,10 @@ Caveats: 31 held-out days (±5 points); the factor definitions and filters were 
 - Every call is settled by Polymarket's official result where possible (see settlement order above), with the hit rate shown by grade. History is stored in your browser (localStorage); simulated calls are kept separate and never saved.
 - No system guarantees a win rate. 5-minute BTC moves are close to random, and late-window calls mostly reflect what the market already prices in. Judge the tool by its own logged hit rate against the prices you actually pay.
 
+## Publishing updates
+
+Run `sh tools/bump.sh` before each commit. It stamps a new build id into `index.html` (asset `?v=` params) and `version.json`. Open pages check `version.json` every minute and reload themselves (once per version; after the entry window if a call is live). Push to both `main` and `gh-pages`.
+
 ## Re-running the research
 
 - `python research/fetch.py data-api.binance.vision 2026-05-01 2026-11-20 oos.json` downloads 1m candles for any date range (no dates = last 30 days into `real.json`).
