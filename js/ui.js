@@ -205,7 +205,7 @@
     const pad = (hi - lo) * 0.06; hi += pad; lo -= pad;
     const y = p => padT + (hi - p) / (hi - lo) * (H - padT - padB);
     const x = t => { const i = c.findIndex(k => k.t >= t); return (i < 0 ? c.length : i) * cw; };
-    g.strokeStyle = 'rgba(42,56,80,.45)'; g.lineWidth = 1; g.font = '11px JetBrains Mono, monospace'; g.fillStyle = '#8b97ad';
+    g.strokeStyle = 'rgba(42,56,80,.45)'; g.lineWidth = 1; g.font = '11px Inter, system-ui, sans-serif'; g.fillStyle = '#8b97ad';
     const step = niceStep((hi - lo) / 5);
     for (let p = Math.ceil(lo / step) * step; p <= hi; p += step) {
       const yy = Math.round(y(p)) + .5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - padR, yy); g.stroke();
@@ -244,7 +244,7 @@
       if (y2 > y1) {
         g.fillStyle = 'rgba(233,238,246,.08)'; g.fillRect(0, y1, right, Math.max(2, y2 - y1));
         g.strokeStyle = 'rgba(233,238,246,.35)'; g.lineWidth = 1; g.strokeRect(0.5, y1 + .5, right - 1, Math.max(2, y2 - y1) - 1);
-        g.fillStyle = 'rgba(233,238,246,.8)'; g.font = '11px JetBrains Mono, monospace'; g.fillText('nearest opposing zone', 6, y1 + 12);
+        g.fillStyle = 'rgba(233,238,246,.8)'; g.font = '11px Inter, system-ui, sans-serif'; g.fillText('nearest opposing zone', 6, y1 + 12);
       }
     }
     const tags = [], lbls = [];
@@ -258,7 +258,7 @@
     // Line labels: keep them at least 14 px apart so they never print over each other.
     lbls.sort((a, b) => a.y - b.y);
     for (let i = 1; i < lbls.length; i++) if (lbls[i].y - lbls[i - 1].y < 14) lbls[i].y = lbls[i - 1].y + 14;
-    g.font = '11px JetBrains Mono, monospace';
+    g.font = '11px Inter, system-ui, sans-serif';
     for (const L of lbls) {
       const w = g.measureText(L.txt).width;
       g.fillStyle = 'rgba(11,15,22,.75)'; g.fillRect(4, L.y - 10, w + 4, 13);
@@ -270,7 +270,7 @@
     for (const t of tags) {
       g.fillStyle = t.solid ? t.col : '#0d121b'; g.strokeStyle = t.col;
       g.fillRect(right + 2, t.y - 8, padR - 4, 16); g.strokeRect(right + 2.5, t.y - 7.5, padR - 5, 15);
-      g.fillStyle = t.solid ? '#0b0f16' : t.col; g.font = '600 11px JetBrains Mono, monospace';
+      g.fillStyle = t.solid ? '#0b0f16' : t.col; g.font = '600 11px Inter, system-ui, sans-serif';
       g.fillText(t.txt, right + 7, t.y + 4);
     }
   }

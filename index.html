@@ -3,33 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC 5m Up/Down terminal</title>
-<meta name="claude:search" content="A dark trading terminal for Bitcoin 5-minute Up or Down prediction markets. It pulls live BTC candles, scores 5m and 15m confluence (liquidity sweeps, faded momentum and pressure, fair value gaps, order blocks, higher-timeframe trend) every 15 seconds, and shows a graded UP, DOWN or NEUTRAL signal with decaying confidence, invalidation levels, scalp setups and a signal history.">
+<title>BTC 5m callouts</title>
+<meta name="claude:search" content="A dark, phone-friendly page of UP, DOWN and WAIT callouts for Polymarket's 5-minute Bitcoin markets. A big full-width call band shows the call, the max price and the countdown; below are the current window, a candle chart, the paper track record, the model inputs and how every call was tested. Similar to a trading signal dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222210644">
-<link rel="stylesheet" href="css/styles.css?v=20261222210644">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<meta name="build" content="20261222212738">
+<link rel="stylesheet" href="css/styles.css?v=20261222212738">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<meta name="theme-color" content="#080b11">
+<meta name="theme-color" content="#0a0d18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="BTC 5m">
 </head>
 <body>
-<header class="bar">
-  <div class="brand">
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#111824" stroke="#2a3850"/><path d="M6 19l5-6 4 4 4-7 5 5" fill="none" stroke="#6ea8ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="15" r="2" fill="#e9eef6"/></svg>
-    <div>BTC 5m Up/Down<small>Polymarket signal terminal</small></div>
-  </div>
+<a class="skip" href="#mainCard">Skip to the call</a>
+<header class="bar" id="top">
+  <a class="brand" href="#top" aria-label="BTC 5m, back to the top">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#141b33"/><path d="M6 19l5-6 4 4 4-7 5 5" fill="none" stroke="#8aa2ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="15" r="2.2" fill="#eef1fb"/></svg>
+    <span>BTC 5m<small>Polymarket callouts</small></span>
+  </a>
   <div class="feed" id="feed"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span></div>
   <div class="ticker" title="BTC on Polymarket's settlement scale (Chainlink BTC/USD), estimated from Binance minus the typical gap. Binance price is in the window panel's details.">
     <span class="tk-lbl">BTC <span id="pxSrc">est.</span></span><span class="px num" id="px">—</span><span class="chg num" id="pxChg"></span>
-    <span class="ages num" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span>
-  </div>
+    <span class="ages num" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span></div>
   <div class="hdr-next" id="hdrNext" hidden></div>
+  <div class="bar-tools">
   <button class="refresh" id="refreshBtn" type="button" title="Next model check (every 10 s from 0:10 to 4:40 of each window). Click to refresh the data now." aria-label="Next model check; click to refresh data">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle class="trk" cx="13" cy="13" r="10" fill="none" stroke-width="3"/><circle class="arc" id="refreshArc" cx="13" cy="13" r="10" fill="none" stroke-width="3" stroke-dasharray="62.83" stroke-dashoffset="0" stroke-linecap="round"/></svg>
     <span class="rlbl">check</span><span id="refreshTxt">15s</span>
@@ -41,31 +42,33 @@
     <button type="button" data-mode="standard" aria-pressed="true">Standard</button>
     <button type="button" data-mode="scalp" aria-pressed="false">Scalp</button>
   </div>
+  </div>
 </header>
 
 <div class="banner demo" id="demoBanner"><span id="demoTxt">Live feed unreachable here, so the terminal is running on a simulated BTC feed. Open the page from your own browser (any static host or a local server) for live Binance data and Polymarket odds.</span><button type="button" id="retryLive">Retry live</button></div>
 <div class="banner err" id="errBanner"><span id="errTxt"></span></div>
 <div class="banner lost" id="lostBanner"><b>DATA LOST, check Polymarket.</b> <span id="lostTxt"></span></div>
 
-<main>
-  <!-- One main card: WAIT (yellow) / UP (green) / DOWN (red), for which window, why, max price, countdown. -->
-  <section class="card main span-12" id="mainCard" data-state="wait" aria-live="polite">
-    <div class="m-top">
-      <div class="m-word" id="mWord">WAIT</div>
-      <div class="m-head">
-        <div class="m-for" id="mFor">—</div>
-        <div class="m-why" id="mWhy">Loading live data…</div>
-        <div class="m-lean" id="mLean"></div>
-        <div class="m-tags" id="mTags"></div>
-      </div>
-      <div class="m-max call-only" id="mMaxBox"><span id="mMaxLbl">Max price</span><b class="num" id="mMax">—</b><small class="num" id="mNow"></small></div>
+<!-- The call. WAIT is calm (dark field, yellow word); UP and DOWN take over the whole band in green or red. -->
+<section class="hero" id="mainCard" data-state="wait" aria-live="polite" aria-label="The call">
+  <div class="hero-in">
+    <div class="h-top">
+      <div class="m-for" id="mFor">—</div>
       <div class="m-clock">
         <div class="m-timer num" id="mTimer">—</div>
-        <div class="m-bar"><i id="mFill"></i><b id="mCut" title="45 s entry cutoff"></b></div>
+        <div class="m-bar"><i id="mFill"></i><b id="mCut" title="First check"></b></div>
         <div class="m-bar-lbl"><span id="mBarL">▲ checks every 10 s, 0:10 to 4:40</span><span>close</span></div>
       </div>
     </div>
-    <div class="m-pre" id="mPre" data-state="none" hidden><b class="m-pre-word" id="mPreWord" hidden></b><span id="mPreTxt"></span><a class="m-pre-link" id="mPreLink" target="_blank" rel="noopener" hidden>Open that market ↗</a></div>
+    <div class="h-main">
+      <div class="m-word" id="mWord">WAIT</div>
+      <div class="m-max call-only" id="mMaxBox"><span id="mMaxLbl">Max price</span><b class="num" id="mMax">—</b><small class="num" id="mNow"></small></div>
+    </div>
+    <div class="m-head">
+      <p class="m-why" id="mWhy">Loading live data…</p>
+      <div class="m-lean" id="mLean"></div>
+      <div class="m-tags" id="mTags"></div>
+    </div>
     <div class="m-grid call-only" id="mGrid"></div>
     <div class="m-actions">
       <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
@@ -80,22 +83,27 @@
       <button class="btn" type="submit">Save</button><button class="btn" type="button" id="realCancel">Cancel</button>
       <small>Only price and shares. Never enter a private key, seed phrase or password anywhere.</small>
     </form>
-  </section>
+    <div class="m-pre" id="mPre" data-state="none" hidden><b class="m-pre-word" id="mPreWord" hidden></b><span id="mPreTxt"></span><a class="m-pre-link" id="mPreLink" target="_blank" rel="noopener" hidden>Open that market ↗</a></div>
+  </div>
+</section>
 
-  <div class="col col-l span-5">
-    <section class="card wincard" aria-label="Current window">
-      <h2>Current 5-minute window <span class="tag num" id="winId">—</span></h2>
-      <div class="ptb3">
+<nav class="jump" aria-label="Sections">
+  <a href="#window">This window</a><a href="#chartSec">Chart</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
+</nav>
+
+<main>
+  <div class="duo">
+  <section class="sec win" id="window" aria-label="Current window">
+    <div class="sec-h"><h2>This window</h2><span class="tag num" id="winId">—</span></div>
+    <div class="ptb3">
         <div><span>BTC now <small id="clNowLbl">(Chainlink est.)</small></span><b class="num" id="clNow">—</b></div>
         <div><span id="openLbl">Price to beat</span><b class="num" id="openPx">—</b></div>
-        <div><span id="distLbl">Distance</span><b class="num" id="distPx">—</b></div>
-      </div>
-      <div class="prob">
+        <div><span id="distLbl">Distance</span><b class="num" id="distPx">—</b></div></div>
+    <div class="prob">
         <div class="prob-lbl"><span>Chance of UP at the close</span><small id="probSrc">model + current distance + time left</small></div>
         <div class="bar"><i class="u" id="pUpBar" style="flex-basis:50%">UP 50%</i><i class="d" id="pDnBar" style="flex-basis:50%">50% DOWN</i></div>
-        <div class="mkt-line" id="mktLine">Polymarket: —</div>
-      </div>
-      <div class="pm" aria-label="Polymarket odds">
+        <div class="mkt-line" id="mktLine">Polymarket: —</div></div>
+    <div class="pm" aria-label="Polymarket odds">
         <div class="pm-head"><b>Polymarket</b><span class="tag" id="pmStatus">connecting…</span><a id="pmLink" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">open market ↗</a></div>
         <div class="pm-grid">
           <div class="pm-side" id="pmUp"><span>Buy UP</span><b class="num" id="pmUpAsk">—</b><small class="num" id="pmUpEdge">—</small></div>
@@ -103,14 +111,14 @@
         </div>
         <div class="pm-foot" id="pmFoot">Prices are what a taker pays for your stake, plus the taker fee.</div>
       </div>
-      <details class="sub-details">
+    <details class="sub-details">
         <summary>More: Binance price, basis, buy/sell pressure</summary>
         <div class="kv2" id="winDetails"></div>
         <div class="press" title="Taker buy vs sell volume over the last 5 minutes on Binance, plus the order book near the price">
           <span>Buy / sell pressure</span><div class="pbar"><i id="pBuy" style="width:50%"></i></div><small class="num" id="pTxt">—</small>
         </div>
       </details>
-      <details class="pm-settings">
+    <details class="pm-settings">
         <summary>Settings</summary>
         <div class="pm-set">
           <label for="minEdge">Older model's min edge (¢; the calls on the card use a fixed 15-point rule)<input id="minEdge" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" value="1"></label>
@@ -121,71 +129,75 @@
           <div class="set-row"><button class="btn" type="button" id="exportBooks">Export recorded order books</button><small id="recInfo"></small></div>
         </div>
       </details>
-    </section>
-  </div>
-  <div class="col col-r span-7">
-    <section class="card chartcard" aria-label="Chart">
-      <h2>Chart <small class="h-note">Binance prices</small>
-        <label class="zt"><input type="checkbox" id="zonesToggle"> OB / FVG zones</label>
+  </section>
+
+  <section class="sec chartsec" id="chartSec" aria-label="Chart">
+    <div class="sec-h"><h2>Chart</h2><span class="h-note">Binance prices</span>
+      <div class="chart-ctl"><label class="zt"><input type="checkbox" id="zonesToggle"> OB / FVG zones</label>
         <span class="tag seg" role="group" aria-label="Chart timeframe" id="tfSeg">
           <button type="button" data-tf="m1" aria-pressed="false">1m</button>
           <button type="button" data-tf="m5" aria-pressed="true">5m</button>
           <button type="button" data-tf="m15" aria-pressed="false">15m</button>
-        </span>
-      </h2>
-      <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat"></canvas></div>
-      <div class="chart-legend">
+        </span></div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat"></canvas></div>
+    <div class="chart-legend">
         <span><i style="background:#e9eef6"></i>Price to beat (Binance equivalent)</span>
         <span class="zone-lg"><i style="background:rgba(233,238,246,.25)"></i>Nearest opposing zone (with OB / FVG zones on)</span>
       </div>
-    </section>
+  </section>
   </div>
 
-
-  <details class="card span-12 more" id="moreDetails">
-    <summary><h2>Details: filters, model inputs, call history, how it works</h2></summary>
-    <div class="more-body">
-    <section class="sub" aria-label="Model inputs">
-      <h2>Model inputs at the last check</h2>
-      <div class="kv2 inw-inputs" id="inwInputs">Waiting for the first check of the window (0:10).</div>
-    </section>
-    <section class="sub filtcard" aria-label="Hard filters">
-      <h2>Older model's filters <span class="tag">not used for calls</span> <span class="tag" id="gateSum"></span></h2>
-      <ul class="gates" id="gatesFail"></ul>
-      <details class="gates-pass"><summary id="gatesPassSum">—</summary><ul class="gates" id="gatesPass"></ul></details>
-      <div class="gates-info" id="gatesInfo"></div>
-    </section>
-    <details class="sub conf" aria-label="Confluence and model inputs">
-      <summary><h2>Older model: confluence factors <span class="tag num" id="modeTag">details</span></h2></summary>
-      <div class="factors" id="factors"></div>
-      <div class="score"><span title="The model's own number before the distance to the price to beat is added">Signal only, P(Up) <b id="modelV">—</b></span><span>Score <b id="scoreV">—</b> / 100</span><span>Agreeing <b id="agreeV">—</b></span><span>15m/1h aligned <b id="htfV">—</b></span><span>Trigger <b id="trigV">—</b></span></div>
-    </details>
-  <section class="sub" aria-label="In-window calls">
-    <h2>Calls <span class="tag">Unproven</span>
-      <span class="hist-actions"><button class="btn" type="button" id="inwCsv">Copy CSV</button></span>
-    </h2>
-    <div class="mfresh" id="inwStats"></div>
-    <div class="scroll"><table id="inwTbl"><thead><tr><th>Time</th><th>Window</th><th>Called at</th><th>Call</th><th>Model</th><th>Polymarket</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="sub" aria-label="Before-open calls">
-    <h2>Before-open calls <span class="tag">Unproven</span>
-      <span class="hist-actions"><button class="btn" type="button" id="fadeCsv">Copy CSV</button></span>
-    </h2>
-    <div class="mfresh" id="fadeStats"></div>
-    <div class="mfresh" id="fadeSplit"></div>
-    <div class="scroll"><table id="fadeTbl"><thead><tr><th>Time</th><th>Window</th><th>Made</th><th>Call</th><th>Model</th><th>Max</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
-  </section>
-    <h2>Older before-open model <span class="tag">still logged, not shown on the card</span>
-      <span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span>
-    </h2>
-    <div class="stats" id="stats"></div>
+  <section class="sec" id="record" aria-label="Track record">
+    <div class="sec-h"><h2>Track record</h2><span class="h-note">Paper calls logged in this browser at real Polymarket prices. Unproven until 200 settle.</span></div>
+    <div class="rec-grid">
+      <div class="rec">
+        <div class="rec-h"><h3>Calls in the window</h3><span class="tag">Unproven</span><span class="hist-actions"><button class="btn" type="button" id="inwCsv">Copy CSV</button></span></div>
+        <div class="mfresh" id="inwStats"></div>
+        <div class="scroll"><table id="inwTbl"><thead><tr><th>Time</th><th>Window</th><th>Called at</th><th>Call</th><th>Model</th><th>Polymarket</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="rec">
+        <div class="rec-h"><h3>Before-open calls</h3><span class="tag">Unproven</span><span class="hist-actions"><button class="btn" type="button" id="fadeCsv">Copy CSV</button></span></div>
+        <div class="mfresh" id="fadeStats"></div>
+        <div class="mfresh" id="fadeSplit"></div>
+        <div class="scroll"><table id="fadeTbl"><thead><tr><th>Time</th><th>Window</th><th>Made</th><th>Call</th><th>Model</th><th>Max</th><th title="ask for your stake, plus the taker fee">Entry</th><th title="the same order re-priced 600 ms later">+600 ms</th><th>Result</th><th title="at the +600 ms price, after fees">P&amp;L</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <details class="fold" id="moreDetails">
+      <summary>Older model and scalp records <span class="tag">still logged, not shown on the card</span></summary>
+      <div class="fold-body">
+        <div class="rec-h"><h3>Older before-open model</h3><span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span></div>
+        <div class="stats" id="stats"></div>
     <div class="mfresh" id="mFresh"></div>
     <div class="mfresh pre-line"><span id="preTxt"></span> <button class="btn" type="button" id="preCsv">Copy pre-open test CSV</button></div>
     <div class="scroll" id="stdHist"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Entry vs open</th><th>Call</th><th>Grade</th><th title="best ask when the call fired">Ask</th><th title="your stake walked through the book">Fill</th><th>Fee</th><th title="same order ~600 ms later">+600ms</th><th>Edge</th><th>Status</th><th>Polymarket result</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
     <div class="scroll" id="scalpHist" hidden><table id="scalpTbl"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th>Entry</th><th>+600ms</th><th>TP</th><th>Stop</th><th>Exit</th><th>Why exit</th><th>Net / share</th><th>Net P&amp;L</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </details>
   </section>
-  <details class="sub rules" id="rules">
-    <summary>How it works and how it was tested</summary>
+
+  <section class="sec" id="inputs" aria-label="Model inputs">
+    <div class="sec-h"><h2>Model inputs at the last check</h2><span class="h-note">What the in-window model saw at its latest 10-second check.</span></div>
+    <div class="kv2 inw-inputs" id="inwInputs">Waiting for the first check of the window (0:10).</div>
+    <details class="fold filtcard">
+      <summary>Older model's filters <span class="tag">not used for calls</span> <span class="tag" id="gateSum"></span></summary>
+      <div class="fold-body">
+        <ul class="gates" id="gatesFail"></ul>
+      <details class="gates-pass"><summary id="gatesPassSum">—</summary><ul class="gates" id="gatesPass"></ul></details>
+      <div class="gates-info" id="gatesInfo"></div>
+      </div>
+    </details>
+    <details class="fold conf">
+      <summary>Older model's confluence factors <span class="tag num" id="modeTag">details</span></summary>
+      <div class="fold-body">
+        <div class="factors" id="factors"></div>
+      <div class="score"><span title="The model's own number before the distance to the price to beat is added">Signal only, P(Up) <b id="modelV">—</b></span><span>Score <b id="scoreV">—</b> / 100</span><span>Agreeing <b id="agreeV">—</b></span><span>15m/1h aligned <b id="htfV">—</b></span><span>Trigger <b id="trigV">—</b></span></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="sec" id="rules" aria-label="How it works">
+    <div class="sec-h"><h2>How it works and how it was tested</h2><span class="h-note">The rules behind each call, every test result, and what is still estimated.</span></div>
     <div class="rules-body" id="rulesBody">
       <div><h3>How calls are made (in-window model, Dec 22)</h3><ul>
         <li>Every 10 seconds from 0:10 to 4:40 of each window, a model estimates the chance that the window settles UP.</li>
@@ -265,22 +277,20 @@
         <li>Past results don't guarantee future ones. Trust the live record over any claim, including these.</li>
       </ul></div>
     </div>
-  </details>
-    </div>
-  </details>
+  </section>
 </main>
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222210644"></script>
-<script src="js/engine.js?v=20261222210644"></script>
-<script src="js/data.js?v=20261222210644"></script>
-<script src="js/preopen.js?v=20261222210644"></script>
-<script src="js/inwin.js?v=20261222210644"></script>
-<script src="js/fade.js?v=20261222210644"></script>
-<script src="js/poly.js?v=20261222210644"></script>
-<script src="js/scalp.js?v=20261222210644"></script>
-<script src="js/ui.js?v=20261222210644"></script>
-<script src="js/app.js?v=20261222210644"></script>
+<script src="js/indicators.js?v=20261222212738"></script>
+<script src="js/engine.js?v=20261222212738"></script>
+<script src="js/data.js?v=20261222212738"></script>
+<script src="js/preopen.js?v=20261222212738"></script>
+<script src="js/inwin.js?v=20261222212738"></script>
+<script src="js/fade.js?v=20261222212738"></script>
+<script src="js/poly.js?v=20261222212738"></script>
+<script src="js/scalp.js?v=20261222212738"></script>
+<script src="js/ui.js?v=20261222212738"></script>
+<script src="js/app.js?v=20261222212738"></script>
 </body>
 </html>
