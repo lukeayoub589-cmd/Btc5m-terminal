@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222080321">
-<link rel="stylesheet" href="css/styles.css?v=20261222080321">
+<meta name="build" content="20261222085757">
+<link rel="stylesheet" href="css/styles.css?v=20261222085757">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -151,6 +151,7 @@
     </h2>
     <div class="stats" id="stats"></div>
     <div class="mfresh mute" id="mFresh"></div>
+    <div class="mfresh"><span id="preTxt"></span> <button class="btn" type="button" id="preCsv">Copy test CSV</button></div>
     <div class="scroll"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Mode</th><th>Call</th><th>Grade</th><th>Conf</th><th>Signal</th><th>Paper fill</th><th>+600ms</th><th>Edge</th><th>Open</th><th>Invalidation</th><th>Status</th><th>Result</th><th>Settled by</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
   </section>
 
@@ -159,9 +160,9 @@
     <div class="rules-body">
       <div><h3>What testing on official results found</h3><ul>
         <li>The old Binance-tuned rules won only 51.8% against Polymarket's own Chainlink results on 208 unseen days, about break-even after the fee. Binance and Polymarket disagree on direction in about 1 window in 10.</li>
-        <li>The direction now comes from a model trained on official results (May–Oct). On Nov 20–Dec 21, which it never saw, Standard calls won 64.6% (A+ 73.5%, A 68.8%, B 60%).</li>
+        <li>The direction now comes from a model trained on official results (May–Oct). On Nov 20–Dec 21, Standard calls won 64.6% (A+ 73.5%, A 68.8%, B 60%). That is not a clean out-of-sample result: the model wasn't trained on those days, but the filters and factors were designed on Nov 25–Dec 21 data, so it is probably too high.</li>
         <li>Its strongest input is the last minute's Binance move: Chainlink's opening print lags the exchanges.</li>
-        <li>Polymarket prices this in within about a minute. Bought just before the open, past calls returned about +20%. Bought in the first minute, about +1%. Act at the open, and use the preview and alerts.</li>
+        <li><b>The pre-open edge is unproven.</b> An earlier version said buying just before the open returned about +20%. That was wrong: the test used prices from 60 seconds before the open, before the signal existed. At the open itself, 110 calls returned about +1% using an assumed 1¢ spread and no delay, which is too few to tell apart from zero. The pre-open paper test under Signal history now records real asks to find out.</li>
       </ul></div>
       <div><h3>Inputs, every 15 seconds</h3><ul>
         <li>1m, 5m, 15m and 1h BTCUSDT candles plus the order book from Binance; live trades by WebSocket between refreshes.</li>
@@ -195,11 +196,12 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. 5-minute BTC moves are close to random, and Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance's USDT price and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222080321"></script>
-<script src="js/engine.js?v=20261222080321"></script>
-<script src="js/data.js?v=20261222080321"></script>
-<script src="js/poly.js?v=20261222080321"></script>
-<script src="js/ui.js?v=20261222080321"></script>
-<script src="js/app.js?v=20261222080321"></script>
+<script src="js/indicators.js?v=20261222085757"></script>
+<script src="js/engine.js?v=20261222085757"></script>
+<script src="js/data.js?v=20261222085757"></script>
+<script src="js/poly.js?v=20261222085757"></script>
+<script src="js/preopen.js?v=20261222085757"></script>
+<script src="js/ui.js?v=20261222085757"></script>
+<script src="js/app.js?v=20261222085757"></script>
 </body>
 </html>

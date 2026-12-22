@@ -1,6 +1,8 @@
 """Price check: what did Polymarket charge for the side we picked? For each actionable call in a rows file
 (oos_dump.js output) it fetches the Up token's 1-minute price history (data-api v2) and scores P&L
-buying at (a) the last pre-open minute and (b) the first minute of the window, plus 1c spread and the taker fee.
+buying at (a) 60 s before the open and (b) the open, plus an assumed 1c spread and the taker fee.
+WARNING: prices-history stamps each price at the START of its bucket. 'pre' is therefore from before the signal exists
+(it needs BTC data up to the open), so its ROI is INVALID and is kept only to show the earlier mistake. 'first' is the open.
 usage: python market_check.py ROWS.json OUTCOMES.json [SINCE_UNIX]"""
 import json, subprocess, sys
 rows = json.load(open(sys.argv[1])); oc = json.load(open(sys.argv[2])); since = int(sys.argv[3]) if len(sys.argv) > 3 else 0

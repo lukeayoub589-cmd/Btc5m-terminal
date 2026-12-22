@@ -10,6 +10,7 @@ css/styles.css      dark terminal theme, responsive grid
 js/indicators.js    EMA, ATR, RSI, pivots, structure, order blocks, FVGs, liquidity sweeps
 js/engine.js        confluence scoring, hard filters, grading, confidence, levels, signal lifecycle
 js/data.js          Binance REST + WebSocket, failover, clock sync, simulator
+js/preopen.js       paper test of pre-open calls at real asks, now and 600 ms later
 js/poly.js          Polymarket market (Gamma), order books (CLOB), taker fees, official results
 js/ui.js            rendering + canvas chart
 js/app.js           15s loop, mode toggle, persistence
@@ -56,7 +57,7 @@ One answer for right now, updated twice a second:
 - **Basis:** the footer of the odds panel shows the median Binance−Chainlink basis over the last 20 published windows and its spread (median abs deviation). When the spread is large the "clear of price to beat" filter widens (2.5× the spread, minimum $12).
 - **Chart:** price to beat (solid amber, Binance scale), invalidation (red dashed; `inv?` before a call fires) and the nearest opposing zone (red band, for context).
 - **Model freshness:** under the stats strip: training window, test window, coefficient date, and a "due for a refit" warning after 35 days.
-- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. This is where the edge is: in a live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
+- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. Whether this can be bought at a profit is unproven (see the correction under Results). In one live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
 - **Alerts** (bell button): a heads-up chime when the preview shows A/A+ in the last 10 s, then a synthesized bird "tweet" tone, a browser notification, a vibration on phones, and the tab title change, for A and A+ calls issued in the first 45 s of a window. Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
 
 ## Trading logic (v3: trained on Polymarket's official results)
@@ -114,9 +115,11 @@ Full engine (model + every filter + the signal cap), evaluated at each window op
 
 | Period | Mode | Calls | Official hit rate | A+ | A | B |
 |---|---|---|---|---|---|---|
-| Nov 20–Dec 21 2026 (**held out**) | Standard | 379 | **64.6%** ±5.0 | 73.5% (68) | 68.8% (96) | 60.0% (215) |
-| Nov 20–Dec 21 2026 (held out) | Scalp | 118 | 66.1% ±9.0 | 72% (18) | 75% (28) | 61% (72) |
+| Nov 20–Dec 21 2026 (not trained on, **not clean**) | Standard | 379 | **64.6%** ±5.0 | 73.5% (68) | 68.8% (96) | 60.0% (215) |
+| Nov 20–Dec 21 2026 (not trained on, not clean) | Scalp | 118 | 66.1% ±9.0 | 72% (18) | 75% (28) | 61% (72) |
 | May–Nov 20 2026 (mostly training) | Standard | 2,789 | 56.9% | 61.0% | 57.7% | 55.4% |
+
+**Not a clean out-of-sample result:** the filters and factors were designed on Nov 25–Dec 21 data, which overlaps this test, so 64.6% is probably too high. "Held out" elsewhere in this file only means the model's weights weren't trained on those days.
 
 Month-by-month walk-forward (train on all earlier months, test the next) for model edge ≥ 3 pts: Jul 52.8%, Aug 48.7%, Sep 58.2%, Oct 61.1%, Nov 62.7%, Dec 63.5%. The effect has grown since late summer; it was absent in August.
 
@@ -124,10 +127,10 @@ Month-by-month walk-forward (train on all earlier months, test the next) for mod
 
 | Buy at | Avg cost incl. 1¢ spread + fee | Hit | ROI per $1 |
 |---|---|---|---|
-| Last minute before the open | 54.8¢ | 65.5% | **+19.6%** |
-| First minute of the window | 65.0¢ | 65.5% | **+1.4%** |
+| 60 s before the open (**invalid: before the signal existed**) | 54.8¢ | 65.5% | ~~+19.6%~~ |
+| At the open | 65.0¢ | 65.5% | **+1.4%** |
 
-The market prices the move in within the first minute. **Speed at the open is the whole edge.** That's why the page shows a provisional next-window call in the last 20 seconds (with a heads-up chime for A/A+ when alerts are on), evaluates at :00 of each window, and only calls a side when its *live* ask plus fee is below the calibrated win chance.
+**Correction, Dec 22 2026: the +19.6% is invalid.** `prices-history` stamps each price at the start of its minute, so the "last minute before the open" row bought 60 s before the open, while the signal uses BTC data up to the open. Checked on 120 recent windows: in-window prices track BTC at the start of their minute (correlation 0.81–0.87) better than at the end (0.65–0.73), and the price stamped 60 s before the open barely reflects the last minute's move (0.16) while the one stamped at the open does (0.80). So most of that move is already priced in at the open. Checked live too, in the 12:55 AM PT window on Dec 22: the price stamped 60 s before the open was 46¢; the live book was 46.5¢ at the start of that minute and 30.5¢ at its end. The +1.4% also assumes a 1¢ spread and no delay, on 110 calls, so it can't be told apart from zero. Whether any edge can be bought in the last 40 s is **unproven**. `js/preopen.js` now logs the real ask when each pre-open call first appears and again 600 ms later, settled by Polymarket's official result. Judge it by the 600 ms P&L after at least 200 filled calls. The page shows a provisional next-window call in the last 20 seconds (with a heads-up chime for A/A+ when alerts are on), evaluates at :00 of each window, and only calls a side when its *live* ask plus fee is below the calibrated win chance.
 
 **Second-level data didn't help.** Adding Binance 1-second returns over the last 5/10/20/30 s and the last 10 s of taker flow (research/fetch_seconds.py, Oct–Dec 2026, 23,328 windows; trained Oct–Nov, tested Dec) moved held-out accuracy from 58.0% to 58.2% overall, with no gain in any edge band. The 1-minute inputs already capture the lag, so the model stays on 1-minute data.
 

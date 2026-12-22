@@ -497,6 +497,14 @@
   // Next-window preview: in the last 20 s of a window, run the model as if the current minute had just
   // closed at the live price. The edge is priced in within the first minute of the new window, so this
   // gives you the likely call before it opens. A heads-up chime plays for a provisional A/A+.
+  // Paper test of those pre-open calls at real asks (see preopen.js).
+  const preopen = window.PREOPEN.create({ peek: w => market.peek(w), result: w => market.result(w), now: () => feed.now(), onChange: renderPreopen });
+  function renderPreopen() {
+    const s = preopen.stats(app.mode), f = x => x.n ? `${x.n} filled, ${x.wins} won, P&L ${x.pnl >= 0 ? '+' : '−'}$${Math.abs(x.pnl * 10).toFixed(2)} at $10 a call` : 'none filled yet';
+    $('preTxt').textContent = `Pre-open paper test (${app.mode === 'scalp' ? 'Scalp' : 'Standard'}, ${s.late.n < window.PREOPEN.CALLS ? 'unproven' : 'sample complete'}): ${s.late.n}/${window.PREOPEN.CALLS} calls. ${s.logged} logged, ${s.settled} settled. At the real ask: ${f(s.first)}. 600 ms later: ${f(s.late)}.`;
+  }
+  $('preCsv').addEventListener('click', async () => { try { await navigator.clipboard.writeText(preopen.csv()); U.toast('Pre-open test copied as CSV'); } catch (e) { U.toast('Clipboard blocked by the browser'); } });
+  setInterval(() => preopen.settle(), 60e3); setTimeout(() => preopen.settle(), 8000);
   let warned = 0;
   setInterval(() => {
     const el = $('nextPrev'), now = feed.now(), w = E.windowInfo(now);
@@ -511,6 +519,7 @@
     // fades below C, so a grade wobbling between B and C in the last seconds doesn't make the panel flicker.
     const strong = ev.dir !== 0 && ['A+', 'A', 'B'].includes(ev.grade);
     const L = app.readyLock && app.readyLock.w === w.end ? app.readyLock : null;
+    if (strong && !feed.isDemo() && Date.now() - (app.tickAt || 0) < 5000) preopen.signal(w.end, ev, app.mode, app.minEdge, app.stake);
     if (strong) app.readyLock = { w: w.end, ev };
     else if (L && (ev.dir !== L.ev.dir || !['A+', 'A', 'B', 'C'].includes(ev.grade))) app.readyLock = null;
     else if (L) app.readyLock = { w: w.end, ev: { ...ev, grade: L.ev.grade, held: true } };
@@ -562,7 +571,7 @@
   function setMode(m) {
     app.mode = m;
     document.querySelectorAll('.bar .seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-    persist();
+    persist(); renderPreopen();
     if (app.data) { app.ev = evaluate(app.data, feed.now()); renderAll(); }
   }
   document.querySelectorAll('.bar .seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -627,7 +636,7 @@
   U.renderHistory(mgr);
   // Model freshness: what the coefficients were fit on and when. Refit monthly (research/fit_model.py).
   { const M = E.MODEL, age = Math.floor((Date.now() - Date.parse(M.updated)) / 864e5);
-    $('mFresh').textContent = `Model trained ${M.trained}, tested out of sample ${M.tested}, coefficients updated ${M.updated} (${age} days ago)${age > 35 ? ' · due for a refit' : ''}.`;
+    $('mFresh').textContent = `Model trained ${M.trained}, tested ${M.tested} (not a clean out-of-sample test: filters and factors were designed on Nov 25–Dec 21 data), coefficients updated ${M.updated} (${age} days ago)${age > 35 ? ' · due for a refit' : ''}.`;
     if (age > 35) $('mFresh').className = 'mfresh amber'; }
   // Recent finished windows, for the rolling Binance−Chainlink basis.
   if (location.hash !== '#demo') {

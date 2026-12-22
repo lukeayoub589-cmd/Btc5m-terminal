@@ -145,7 +145,7 @@
       if (!m) { m = await fetchMarket(wStart); cache.set(wStart, m); }
       if (!m.tokenUp || !m.tokenDn) return null;
       const [bu, bd] = await Promise.all([getJSON(`${CLOB}/book?token_id=${m.tokenUp}`, 2500), getJSON(`${CLOB}/book?token_id=${m.tokenDn}`, 2500)]);
-      const mk = b => { const t = topOfBook(b); const p = fillPrice(t.asks, stake()) ?? t.ask; return p == null ? null : { price: p, fee: feePerShare(p, m.fee), cost: p + feePerShare(p, m.fee) }; };
+      const mk = b => { const t = topOfBook(b); const f = fillPrice(t.asks, stake()), p = f ?? t.ask; return p == null ? null : { price: p, thin: f == null, fee: feePerShare(p, m.fee), cost: p + feePerShare(p, m.fee) }; };
       return { up: mk(bu), dn: mk(bd), slug: m.slug };
     }
 
