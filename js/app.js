@@ -208,7 +208,9 @@
     else if (q) status = { kind: 'warn', text: 'manual price' };
     else if (st.err) status = { kind: 'err', text: 'odds unavailable' };
     else status = { kind: 'warn', text: 'connecting…' };
-    U.renderMarket(ev ? ev.pUp : null, q, status, app.minEdge / 100, st.market && st.market.slug, app.callDir || 0);
+    const iwm = app.mode === 'standard' && app.inw && app.inw.w === E.windowInfo(now).start && !app.inw.err ? app.inw : null;
+    const pm = app.mode === 'standard' && !feed.isDemo() ? (iwm ? iwm.pUp : null) : ev ? ev.pUp : null;
+    U.renderMarket(pm, q, status, app.minEdge / 100, st.market && st.market.slug, app.callDir || 0);
     const m = st.market, parts = [];
     if (ev && ev.window.openSrc === 'estimate') parts.push(`Price to beat estimated until Polymarket publishes it (±$${Math.round(ev.window.openErr)})`);
     if (m) parts.push(`Taker fee ${m.fee.rate} × p(1−p) per share, on buys and sells`);
@@ -291,10 +293,11 @@
     const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
     const ptb = currentPtb(), cl = clNow();
     const iw = app.mode === 'standard' && app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
-    const pUp = iw ? iw.pUp : ev ? ev.pUp : null;
-    $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : 'model + current distance + time left';
     const qq = quotes(ev, now);
     const mktUp = qq && qq.up && qq.dn ? Math.min(0.99, Math.max(0.01, (qq.up.price + (1 - qq.dn.price)) / 2)) : qq && qq.up ? qq.up.price : null;
+    const std = app.mode === 'standard' && !feed.isDemo();
+    const pUp = iw ? iw.pUp : std ? mktUp : ev ? ev.pUp : null;
+    $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : std ? (mktUp != null ? `Polymarket's price (model checks from 0:10)` : 'waiting for prices') : 'model + current distance + time left';
     U.renderWindow({ ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
@@ -733,7 +736,7 @@
     else if (ev.best) {
       const b = ev.best, side = b.dir > 0 ? 'UP' : 'DOWN';
       C.why = b.edge >= I.MODEL.margin && !b.inBand ? `No call: ${side} has the edge but Polymarket prices it at ${cents(b.mk)}, outside 55-85¢.`
-        : `No call yet. Best side ${side}: ${pts(b.edge)} after the fee; a call needs +${(100 * I.MODEL.margin).toFixed(0)} on a side priced 55-85¢.`;
+        : `No call yet. Biggest gap: ${side}, model ${pct(b.pSide)} vs Polymarket ${cents(b.mk)} (${pts(b.edge)} after the fee). A call needs +${(100 * I.MODEL.margin).toFixed(0)} on a side priced 55-85¢.`;
     }
     else C.why = 'Waiting for the next check.';
     return C;
