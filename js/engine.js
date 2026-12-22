@@ -314,7 +314,8 @@
     gate('timing', 'Inside entry window', win.elapsed <= M.entryUntil, `${fmtClock(win.elapsed)} / entries until ${fmtClock(M.entryUntil)}`);
     const dist = windowOpen ? refPrice - windowOpen : 0;
     // Wider when the Binance−Chainlink basis has been unstable (d.basisMad = median abs deviation, $).
-    const closeBand = Math.max(12, 0.15 * A5, 2.5 * (d.basisMad || 0)) * (win.remaining < 90 ? 1.5 : 1);
+    // plus the uncertainty of an estimated price to beat (ref.err) when the official one isn't out yet.
+    const closeBand = (Math.max(12, 0.15 * A5, 2.5 * (d.basisMad || 0)) + (ref && ref.err ? 2 * ref.err : 0)) * (win.remaining < 90 ? 1.5 : 1);
     const tooClose = windowOpen && win.elapsed > 60 && Math.abs(dist) < closeBand;
     gate('basis', 'Clear of price to beat', !tooClose, windowOpen ? `${dist >= 0 ? '+' : ''}${fmt(dist)} vs open` : 'open unknown');
     let blocker = null;
@@ -347,7 +348,7 @@
     const scalps = scalpSetups({ m1: m1c, A1, A5, price, sw1, ob1, fv1, bias5: f._s5, now });
 
     return {
-      t: now, demo: !!d.demo, mode: modeKey, price, window: { ...win, open: windowOpen, bnOpen, openSrc: ref ? (ref.src || 'chainlink') : 'binance', dist },
+      t: now, demo: !!d.demo, mode: modeKey, price, window: { ...win, open: windowOpen, bnOpen, openSrc: ref ? (ref.src || 'chainlink') : 'binance', openErr: ref ? ref.err || 0 : null, basis: ref ? price - ref.price : 0, dist },
       factors: keys.map(k => ({ key: k, label: FACTOR_LABELS[k], value: f[k], vote: M.weights[k] ? vote[k] : 0, weight: M.weights[k], note: notes[k] })),
       score: S, dir, lean: dir > 0 ? 'UP' : dir < 0 ? 'DOWN' : 'FLAT', bias, actionable,
       grade, gradeWhy, conf: Math.round(conf), pUp, pOpen, pWinOpen, mEdge, calib, blocker, opposing: typeof opposing === 'undefined' ? null : opposing, agree, strongOpp, htfAligned, trigger,

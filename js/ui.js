@@ -88,9 +88,9 @@
     const sameWin = ev.window.start === w.start;
     const open = sameWin ? ev.window.open : null;
     $('openPx').textContent = px(open);
-    const cl = sameWin && ev.window.openSrc !== 'binance';
-    $('openLbl').textContent = cl ? 'Price to beat (Chainlink)' : 'Price to beat (Binance open)';
-    $('distLbl').textContent = cl ? 'Distance (est. Chainlink)' : 'Distance (Binance)';
+    const src = sameWin ? ev.window.openSrc : 'binance';
+    $('openLbl').textContent = src === 'chainlink' ? 'Price to beat (official)' : src === 'polymarket' ? 'Price to beat (Polymarket live)' : src === 'estimate' ? `Price to beat (est. ±$${Math.max(1, Math.round(ev.window.openErr || 0))})` : 'Price to beat (not available yet)';
+    $('distLbl').textContent = src !== 'binance' ? 'Distance (est. Chainlink now)' : 'Distance (Binance vs Binance open)';
     // Chainlink distance ≈ Binance move since the open, because the basis is measured at the open.
     const p = price ?? ev.price;
     const dist = !open ? null : cl && ev.window.bnOpen != null ? p - ev.window.bnOpen : p - open;
@@ -223,7 +223,7 @@
     const sameWin = ev.window.start === E.windowInfo(ev.t).start;
     // Price to beat on the chart's (Binance) scale: the Binance 5m open, which equals Polymarket's Chainlink
     // price to beat plus this window's basis.
-    const toBeat = sameWin ? (ev.window.bnOpen ?? ev.window.open) : null;
+    const toBeat = sameWin ? (ev.window.openSrc !== 'binance' ? ev.window.open + (ev.window.basis || 0) : ev.window.bnOpen ?? ev.window.open) : null;
     if (toBeat) lines.push({ p: toBeat, col: '#f5b544', lbl: 'to beat', w: 2 });
     const inv = active && active.status === 'live' ? active.inv : null, tgt = active && active.status === 'live' ? active.tgt : null;
     if (inv) lines.push({ p: inv, col: '#ff5c7a', lbl: 'inv' });

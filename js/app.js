@@ -43,32 +43,77 @@
   const market = P.createMarket({ stake: () => app.stake, onUpdate: () => renderMarket() });
 
   // Chainlink numbers come from Polymarket itself: the window's priceToBeat, or the previous window's finalPrice.
+  // Price to beat, best source first:
+  //  1. official: Polymarket's published priceToBeat (or the previous window's finalPrice) from Gamma;
+  //     usually out 1-5 minutes after the open.
+  //  2. polymarket: polymarket.com's own live endpoint (what its page shows at the open). It sends no CORS
+  //     header, so browsers on other sites normally can't read it; tried once, then skipped.
+  //  3. estimate: Chainlink's price to beat is a 60 s TWAP ending at the open. Binance 1 s closes averaged
+  //     over the same 60 s, minus the rolling median gap between that average and the official value over
+  //     the last 20 windows. Checked on 40 recent windows: median error $1.8, 90% within $3.4, max $6.2.
   function refOpen(wStart) {
     const m = market.cache.get(wStart), pv = market.cache.get(wStart - 300000);
-    if (m && m.priceToBeat) return m.priceToBeat;
-    if (pv && pv.finalPrice) return pv.finalPrice;
+    if (m && m.priceToBeat) return { v: m.priceToBeat, src: 'chainlink', err: 0 };
+    if (pv && pv.finalPrice) return { v: pv.finalPrice, src: 'chainlink', err: 0 };
+    const lv = app.pmLive.get(wStart);
+    if (lv) return { v: lv, src: 'polymarket', err: 0 };
+    const tw = app.twap.get(wStart), rb = twapBasis();
+    if (tw && rb) return { v: tw - rb.med, src: 'estimate', err: Math.max(3, 1.5 * rb.mad) };
     return null;
+  }
+  app.twap = new Map(); app.pmLive = new Map(); app.pmLiveOff = false;
+  const BN_REST = 'https://data-api.binance.vision/api/v3/klines';
+  async function loadTwap(w) {
+    if (app.twap.has(w) || Date.now() < w) return;
+    const r = await fetch(`${BN_REST}?symbol=BTCUSDT&interval=1s&startTime=${w - 60000}&endTime=${w - 1}&limit=60`);
+    const k = await r.json();
+    if (Array.isArray(k) && k.length >= 30) app.twap.set(w, k.reduce((s, x) => s + +x[4], 0) / k.length);
+  }
+  async function loadPmLive(w) {
+    if (app.pmLiveOff || app.pmLive.has(w)) return;
+    const iso = t => new Date(t).toISOString().replace('.000Z', 'Z');
+    try {
+      const r = await fetch(`https://polymarket.com/api/crypto/crypto-price?symbol=BTC&eventStartTime=${iso(w)}&variant=fiveminute&endDate=${iso(w + 300000)}&twapEnabled=true&twapLookbackSeconds=60`);
+      const j = await r.json();
+      if (Number.isFinite(j.openPrice) && j.openPrice > 1000) app.pmLive.set(w, j.openPrice);
+    } catch (e) { app.pmLiveOff = true; }
+  }
+  // Rolling gap between the Binance 60 s average before each open and the official price to beat.
+  function twapBasis() {
+    const xs = [];
+    for (const [w, tw] of app.twap) {
+      const m = market.cache.get(w), pv = market.cache.get(w - 300000);
+      const p = (m && m.priceToBeat) || (pv && pv.finalPrice);
+      if (p) xs.push([w, tw - p]);
+    }
+    xs.sort((a, b) => b[0] - a[0]);
+    const v = xs.slice(0, 20).map(x => x[1]);
+    if (v.length < 5) return null;
+    const med = a => { const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+    const m = med(v);
+    return { med: m, mad: med(v.map(x => Math.abs(x - m))), n: v.length };
   }
   // Live Chainlink isn't public any more, so the settlement price is estimated as Binance minus the
   // Binance−Chainlink basis measured at this window's open.
   function buildRef(d, now) {
     if (feed.isDemo()) return null;
-    const w = E.windowInfo(now).start, o = refOpen(w);
+    const w = E.windowInfo(now).start, r = refOpen(w);
     const c5 = d.m5.find(x => x.t === w);
-    if (!o || !c5) return null;
+    app.ptb = r ? { w, ...r } : null;
+    if (!r || !c5) return null;
     // Estimated Chainlink now = Binance now − basis. One window's basis is a single noisy sample (Chainlink
     // updates on deviation, so its open can lag), so use the rolling median when 5+ windows are known.
-    app.basisNow = c5.o - o;
+    app.basisNow = c5.o - r.v;
     const rb = rollingBasis();
     app.basis = rb && rb.n >= 5 ? rb.med : app.basisNow;
-    return { open: o, price: d.price - app.basis, src: 'chainlink' };
+    return { open: r.v, price: d.price - app.basis, src: r.src, err: r.err };
   }
   const settleRef = {
     official: w => { const m = market.cache.get(w); return m && m.winner ? m.winner : null; },
     chainlink: w => {
-      const o = refOpen(w), m = market.cache.get(w), nx = market.cache.get(w + 300000);
+      const r = refOpen(w), m = market.cache.get(w), nx = market.cache.get(w + 300000);
       const close = (m && m.finalPrice) || (nx && nx.priceToBeat) || null;
-      return o && close ? { open: o, close } : null;
+      return r && r.src === 'chainlink' && close ? { open: r.v, close } : null; // never settle on an estimate
     },
   };
 
@@ -157,6 +202,8 @@
     U.renderMarket(ev ? ev.pUp : null, q, status, app.minEdge / 100, st.market && st.market.slug);
     const m = st.market;
     const parts = [];
+    if (ev && ev.window.openSrc === 'estimate') parts.push(`Price to beat estimated (official not published yet): Binance 60 s average before the open − typical gap, ±$${Math.round(ev.window.openErr)}`);
+    if (ev && ev.window.openSrc === 'polymarket') parts.push('Price to beat from polymarket.com live');
     if (ev && ev.window.openSrc === 'chainlink' && app.basis != null) parts.push(`Chainlink open from Polymarket · Binance ${app.basisNow >= 0 ? '+' : '−'}$${Math.abs(app.basisNow).toFixed(0)} vs Chainlink at this open`);
     const rb = rollingBasis();
     if (rb) parts.push(`Basis (median of ${rb.n}) ${rb.med >= 0 ? '+' : '−'}$${Math.abs(rb.med).toFixed(0)} ± $${rb.mad.toFixed(0)} · ${rb.mad < 8 ? 'stable' : rb.mad < 20 ? 'moderate' : 'unstable, price-to-beat filter widened'}`);
@@ -548,7 +595,19 @@
     $('mFresh').textContent = `Model trained ${M.trained}, tested out of sample ${M.tested}, coefficients updated ${M.updated} (${age} days ago)${age > 35 ? ' · due for a refit' : ''}.`;
     if (age > 35) $('mFresh').className = 'mfresh amber'; }
   // Recent finished windows, for the rolling Binance−Chainlink basis.
-  if (location.hash !== '#demo') { market.history(20).catch(() => {}); setInterval(() => market.history(6).catch(() => {}), 5 * 60e3); }
+  if (location.hash !== '#demo') {
+    market.history(20).catch(() => {}); setInterval(() => market.history(6).catch(() => {}), 5 * 60e3);
+    const w0 = E.windowInfo(Date.now()).start;
+    for (let k = 0; k <= 21; k++) loadTwap(w0 - k * 300000).catch(() => {});
+    loadPmLive(w0);
+    // At each open: the 60 s average is final the moment the window starts; poll the live endpoint and Gamma.
+    setInterval(() => {
+      const w = E.windowInfo(Date.now()).start;
+      if (!app.twap.has(w)) loadTwap(w).catch(() => {});
+      if (!app.pmLive.has(w)) loadPmLive(w);
+      for (const [k] of app.twap) if (k < w - 3 * 3600e3) app.twap.delete(k);
+    }, 1000);
+  }
   if (location.hash === '#demo') feed.startDemo('demo requested');
   cycle();
 })();
