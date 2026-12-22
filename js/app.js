@@ -512,7 +512,7 @@
         C.tags = ['Already priced in'];
         return C;
       }
-      C.state = dir > 0 ? 'up' : 'down'; C.word = side; C.dir = dir; C.max = max; C.now = pxNow;
+      C.state = dir > 0 ? 'up' : 'down'; C.word = side; C.dir = dir; C.next = true; C.max = max; C.now = pxNow;
       C.why = pend ? `Paper entry recorded ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee. Buy at or below the max price.`
         : w.remaining > BUY_PRE ? `Grade ${lock.grade} for the next window. Buy in the last ${BUY_PRE} s before the open, at or below the max price.` : `Grade ${lock.grade}. Buy now, before the open, at or below the max price.`;
       C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before-open entry', 'Edge unproven', pend ? null : 'Provisional'];
@@ -566,14 +566,14 @@
       const act = { HOLD: 'Hold. Sell at the take-profit, the stop, or the exit time, whichever comes first.', 'TAKE PROFIT': 'Sell now: take-profit reached.', STOP: 'Sell now: stop hit. The stop is locked; never widen it or average down.', 'TIME EXIT': 'Sell now: exit time reached. Never hold a scalp to the result.' }[C.word];
       C.why = `${act}${t.kind === 'paper' && C.word !== 'HOLD' ? ' (paper trade closed at the actual bid)' : ''}`;
       C.tags = [t.kind === 'real' ? 'Real trade' : 'Paper trade', 'Unproven, paper only', t.against ? 'Against main model, paper only' : null];
-      C.max = t.plan.maxEntry; C.now = x.sell;
+      C.max = x.sell; C.maxLbl = 'Sell now'; C.now = null;
       const fillTxt = t.kind === 'real' ? `${t.entry.shares.toFixed(1)} shares at ${cents1(t.entry.px)} (${t.entry.src === 'wallet' ? 'from wallet' : 'entered by you'})`
-        : paper && paper.fill ? fillStatus(paper) : S.isAddr(S.state.wallet) ? 'Not filled' : 'Add your wallet address in Settings to see fills, or tap I entered';
+        : paper && paper.fill ? fillStatus(paper) : S.isAddr(S.state.wallet) ? 'Not filled' : 'No wallet set: tap I entered';
       const pl = t.plan;
       C.grid = [
         ['Sell price now (your size)', cents1(x.sell)],
         ['Net P&L now', x.net == null ? '—' : `${U.money(x.net)} (${x.net >= 0 ? '+' : '−'}${Math.abs(100 * x.net / Math.max(1e-9, t.sharesLeft)).toFixed(1)}¢/share)`],
-        ['Take profit (sell at bid)', cents(pl.tp)], ['Stop (locked)', cents(pl.stop)],
+        ['Take profit (sell at bid)', cents(pl.tp)], ['Stop (locked)', cents(pl.stop)], ['Max entry', cents(pl.maxEntry)],
         ['Net win / net loss per share', `+${(100 * pl.netWin).toFixed(1)}¢ / −${(100 * pl.netLoss).toFixed(1)}¢`],
         ['Break-even win rate', `${Math.round(100 * pl.be)}%`],
         ['Entry (ask + fee)', `${cents1(t.entry.px)} + ${cents1(t.entry.fee)}`], ['Shares left', `${t.sharesLeft.toFixed(1)} of ${t.entry.shares.toFixed(1)}`],
@@ -600,7 +600,7 @@
   function renderMain() {
     const now = feed.now(), w = E.windowInfo(now);
     const C = app.mode === 'scalp' ? scalpCard(now, w) : standardCard(now, w);
-    app.callDir = C.dir;
+    app.callDir = C.next ? 0 : C.dir; // colour the current window's panel only for a call on the current window
     const card = $('mainCard');
     card.dataset.state = C.state;
     $('mWord').textContent = C.word;
@@ -609,8 +609,8 @@
     $('mTags').innerHTML = C.tags.filter(Boolean).map(t => `<span class="mtag">${U.esc(t)}</span>`).join('');
     const isCall = C.state !== 'wait';
     $('mMaxBox').hidden = !isCall || C.max == null;
-    $('mMaxLbl').textContent = app.mode === 'scalp' ? 'Max entry' : 'Max price';
-    $('mMax').textContent = cents(C.max);
+    $('mMaxLbl').textContent = C.maxLbl || (app.mode === 'scalp' ? 'Max entry' : 'Max price');
+    $('mMax').textContent = C.maxLbl ? cents1(C.max) : cents(C.max);
     $('mNow').textContent = C.now != null ? `now ${cents1(C.now)}` : '';
     $('mMax').className = 'num ' + (C.max == null || C.now == null ? '' : C.now <= C.max - 0.02 ? 'ok' : C.now <= C.max ? 'near' : 'over');
     $('mGrid').hidden = !isCall || !C.grid.length;
