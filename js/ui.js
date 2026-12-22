@@ -78,7 +78,7 @@
     const w = E.windowInfo(now);
     const M = E.MODES[mode];
     $('winId').textContent = `${hhmm(w.start)}–${hhmm(w.end)}`;
-    $('winLeft').textContent = E.fmtClock(w.remaining);
+    $('winLeft').textContent = E.fmtClock(Math.ceil(w.remaining - 0.05)); // round up, like Polymarket's own timer
     $('winFill').style.width = `${(w.elapsed / 300) * 100}%`;
     $('winCut').style.left = `${(M.entryUntil / 300) * 100}%`;
     $('cutLbl').textContent = `entries close ${E.fmtClock(M.entryUntil)}`;

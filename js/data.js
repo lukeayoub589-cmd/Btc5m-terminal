@@ -107,7 +107,7 @@
     async function snapshot() {
       if (demo) return demo.snapshot(now());
       // Periodically retry the primary source after failing over.
-      if (srcIdx > 0 && ++sinceFallback >= 20) { srcIdx = 0; sinceFallback = 0; }
+      if (srcIdx > 0 && ++sinceFallback >= 240) { srcIdx = 0; sinceFallback = 0; } // geo-blocked primary: retry hourly, not every 5 min
       const errors = [];
       for (let k = 0; k < SOURCES.length; k++) {
         const idx = (srcIdx + k) % SOURCES.length;

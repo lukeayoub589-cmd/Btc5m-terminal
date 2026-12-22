@@ -26,7 +26,7 @@
 
   const feed = D.createFeed({
     onTick(p, t) {
-      app.livePx = p;
+      app.livePx = p; app.tickAt = Date.now();
       renderPrice();
       if (mgr.tick(p, t)) { U.toast(`Signal invalidated: price through ${U.px(mgr.state.active.inv)}`, 'down'); persist(); renderAll(); }
     },
@@ -178,6 +178,8 @@
     el.textContent = p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (prevPx != null && p !== prevPx) el.style.color = p > prevPx ? 'var(--up)' : 'var(--down)';
     prevPx = p;
+    const b = feed.isDemo() ? null : (latestBasis() ?? app.basis);
+    $('pxCl').textContent = b == null ? '' : `≈ ${U.px(p - b)} on Polymarket (Chainlink)`;
     clearTimeout(renderPrice._t); renderPrice._t = setTimeout(() => { el.style.color = ''; }, 500);
     if (app.ev) {
       const open = app.ev.window.start === E.windowInfo(feed.now()).start ? (app.ev.window.bnOpen ?? app.ev.window.open) : null; // header shows Binance vs Binance open
@@ -275,6 +277,13 @@
     }
   }, 1000);
   setInterval(drawChart, 2000);
+  // Fast clock: the countdown and refresh ring tick 4× a second so they never trail the real time by up
+  // to a second (a plain 1 s timer drifts and gets throttled on phones).
+  setInterval(() => {
+    const now = feed.now(), w = E.windowInfo(now);
+    $('winLeft').textContent = E.fmtClock(Math.ceil(w.remaining - 0.05));
+    $('refreshTxt').textContent = `${Math.ceil(Math.max(0, app.nextAt - now) / 1000)}s`;
+  }, 250);
 
   // Next-window preview: in the last 20 s of a window, run the model as if the current minute had just
   // closed at the live price. The edge is priced in within the first minute of the new window, so this
@@ -305,7 +314,32 @@
     if (hi && app.alerts && w.remaining <= 10 && warned !== w.end) { warned = w.end; beep(); }
   }, 1000);
   // Keep the odds panel live between evaluations (book every 5 s while the tab is visible).
-  setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 5000);
+  setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 2000);
+
+  // Price fallback: if the trade stream is silent for 4 s (blocked on some mobile networks), poll the
+  // last price over REST every 2 s so the header never sits on a stale number.
+  setInterval(async () => {
+    if (feed.isDemo() || document.hidden || Date.now() - (app.tickAt || 0) < 4000) return;
+    const src = (app.data && app.data.source && app.data.source.rest) || 'https://data-api.binance.vision';
+    try {
+      const r = await fetch(`${src}/api/v3/ticker/price?symbol=BTCUSDT`, { cache: 'no-store' });
+      const j = await r.json(); const p = +j.price;
+      if (Number.isFinite(p)) { app.livePx = p; renderPrice(); if (mgr.tick(p, feed.now())) { persist(); renderAll(); } }
+    } catch (e) { /* next try in 2 s */ }
+  }, 2000);
+
+  // Binance−Chainlink basis from the latest window whose Chainlink open Polymarket has published,
+  // so the header can show the price on Polymarket's own scale.
+  function latestBasis() {
+    if (!app.data) return null;
+    let best = null;
+    for (const [w, m] of market.cache) {
+      if (!m || !m.priceToBeat || (best && w <= best.w)) continue;
+      const c = app.data.m5.find(x => x.t === w);
+      if (c) best = { w, b: c.o - m.priceToBeat };
+    }
+    return best && feed.now() - best.w < 3600e3 ? best.b : null;
+  }
 
   // ---------------------------------------------------------------- controls
   function setMode(m) {
