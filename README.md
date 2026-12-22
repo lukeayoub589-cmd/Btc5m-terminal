@@ -41,7 +41,7 @@ One answer for right now, updated twice a second:
 - **GET READY: UP/DOWN** in the last 40 s before a window opens when the provisional call is B or better, with the next market's live price (its book is read every 2 s), so you can buy before the jump. In the last 30 s the header also shows a compact countdown: `Next UP B · 0:12 · edge +3.1¢`.
 - **OPEN: UP/DOWN** in the first seconds of the new window: the panel and odds switch to the new market instantly (the market was preloaded during GET READY) and the max price stays on screen until the first live evaluation confirms or drops the call.
 - The max price is large and colour-coded: green while the current price is 2¢+ under it, amber within 2¢, red above it.
-- **WAIT** lists every check that blocked the call, with its detail (e.g. `blocked: room to move (opposing zone 97,120–97,180); price and odds fresh (trade 12s · book 0.4s)`).
+- **WAIT** lists every check that blocked the call, with its detail (e.g. `blocked: 15m/1h not opposing (HTF -0.73); price and odds fresh (trade 12s · book 0.4s)`).
 - **Open on Polymarket** goes straight to the right market (the next one during GET READY).
 - **Buy/sell pressure**: taker buy vs sell share over the last 5 minutes and the order-book imbalance near the price. This is context. The model already uses it, and it *fades* it: heavy buying at this horizon slightly favours DOWN.
 - Near-settled sides (under 5¢ or over 95¢) never show an edge or pass the odds gate.
@@ -54,7 +54,7 @@ One answer for right now, updated twice a second:
 - **Adaptive calibration:** win chance = 0.5 + k·model edge. k starts at the held-out 1.8× and blends toward what the last 80 settled live calls imply, weighted n/(n+60), hard-bounded to 1.4–2.2× (no change until 10 live calls). Shown in the stats strip. The minimum edge setting can't go below 0.5¢. Only the edge gate moves; the hard filters and signal cap never change.
 - **Data freshness:** the header shows the age of the last Binance trade and the last Polymarket book read. New calls are blocked while either is over 10 s old.
 - **Basis:** the footer of the odds panel shows the median Binance−Chainlink basis over the last 20 published windows and its spread (median abs deviation). When the spread is large the "clear of price to beat" filter widens (2.5× the spread, minimum $12).
-- **Chart:** price to beat (solid amber, Binance scale), invalidation (red dashed; `inv?` before a call fires) and the nearest opposing zone (red band, marked when it blocks).
+- **Chart:** price to beat (solid amber, Binance scale), invalidation (red dashed; `inv?` before a call fires) and the nearest opposing zone (red band, for context).
 - **Model freshness:** under the stats strip: training window, test window, coefficient date, and a "due for a refit" warning after 35 days.
 - **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. This is where the edge is: in a live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
 - **Alerts** (bell button): a heads-up chime when the preview shows A/A+ in the last 10 s, then a synthesized bird "tweet" tone, a browser notification, a vibration on phones, and the tab title change, for A and A+ calls issued in the first 45 s of a window. Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
@@ -90,6 +90,23 @@ The factor table below is still computed every 15 s and shown on the page; the f
 | Structure | 5m HH/HL vs LH/LL, EMA9/21, break of structure |
 | HTF trend | 15m EMA20/50 + slope + structure, 1h EMA20/50 |
 | Order blocks | Last opposite candle before a ≥1.2×ATR displacement; unbroken |
+
+## Filter change (Dec 22)
+
+The "room to move" (opposing zone nearby) and "volatility floor" checks are now shown for information only. On Nov 20–Dec 20 official results (held out from training), B-or-better leans:
+
+| | calls/day | hit rate |
+|---|---|---|
+| Old filters (all must pass) | 13.6 | 64.8% |
+| Blocked only by room to move | 9.7 | 67.1% |
+| Blocked only by volatility floor | 8.7 | 64.6% |
+| **New: HTF conflict + chop + shock filters only** | **41.3** | **65.5%** (A+ 75.0%, A 68.1%, B 62.0%) |
+
+Weekly hit rate with the new filters: 65%, 62%, 64%, 69%, 69%. These counts are before the odds check: a call still only fires while the side costs less than its max price, and only in the first 45 s.
+
+## Price to beat
+
+Polymarket's official price to beat (a Chainlink 60 s average ending at the open) appears on Gamma 1–5 minutes after the open. Until then the page estimates it: Binance 1 s closes averaged over the same 60 s, minus the median gap between that average and the official value over the last 20 windows. On 40 recent windows: median error $1.80, 90% within $3.40, worst $6.20; labelled "est. ±$5". Calls are blocked until either value is available, and results never settle on an estimate.
 
 ## Results against official Polymarket results
 

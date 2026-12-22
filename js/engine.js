@@ -307,7 +307,9 @@
     const ageSec = (now - (d.priceTime || now)) / 1000;
     gate('fresh', 'Live data fresh', ageSec < 25 && !d.demoStale, ageSec < 25 ? `${Math.max(0, ageSec).toFixed(0)}s old` : `${ageSec.toFixed(0)}s old: stale feed`);
     const atrRank = I.pctRank(a5.slice(-100), A5);
-    gate('vol_floor', 'Volatility above floor', atrRank >= 0.15, `ATR5 ${fmt(A5)} (${(atrRank * 100).toFixed(0)}th pct)`);
+    // Info only since Dec 22: on Nov 20–Dec 20 official results, calls this blocked hit 64.6% (only blocker)
+    // vs 64.8% for calls that passed every filter, so it removed good calls without improving accuracy.
+    gate('vol_floor', 'Volatility (info only)', true, `ATR5 ${fmt(A5)} (${(atrRank * 100).toFixed(0)}th pct)${atrRank < 0.15 ? ' · quiet market' : ''}`);
     const shock = Math.max(...m1.slice(-2).map(x => x.h - x.l)) / A1;
     gate('shock', 'No shock candle', shock < 3.5, `last 1m range ${shock.toFixed(1)}× ATR1`);
     gate('htf_conflict', '15m/1h not opposing', !htfOpposed, `HTF ${f.htf >= 0 ? '+' : ''}${f.htf.toFixed(2)}${htfAligned ? ' (aligned)' : ''}`);
@@ -329,7 +331,8 @@
       if (nearest && gap(nearest) < M.opposeDist * AA) blocker = nearest;
       var opposing = nearest || null; // nearest opposing zone, drawn on the chart whether or not it blocks
     }
-    gate('blocker', 'Room to move', !blocker, blocker ? `opposing zone ${fmt(blocker.lo)}–${fmt(blocker.hi)}` : 'no opposing zone ahead');
+    // Info only since Dec 22: calls blocked only by an opposing zone hit 67.1% on held-out official results.
+    gate('blocker', 'Room to move (info only)', true, blocker ? `opposing zone close: ${fmt(blocker.lo)}–${fmt(blocker.hi)}` : 'no opposing zone close');
     const rng = m5.slice(-12), rh = Math.max(...rng.map(x => x.h)), rl = Math.min(...rng.map(x => x.l));
     const pos = (price - rl) / Math.max(rh - rl, 1e-9);
     const chop = pos > 0.35 && pos < 0.65 && !trigger && mEdge < EDGE.A;
