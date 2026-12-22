@@ -52,7 +52,11 @@ Both calls keep their own record of 200 calls, priced at the ask when called and
 
 The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), the in-window model's chance of UP (with the time of its last check) next to Polymarket's price, and both sides' prices with fees. Binance price, the basis and buy/sell pressure are in its "More" section.
 
-## Live log, P&L and alerts
+## Alerts (current calls)
+
+The bell button turns alerts on (it asks for notification permission and unlocks audio). Each in-window call ("BTC 5m: UP now", with the model's chance, Polymarket's price, the max price and time left) and each before-open call ("BTC 5m: next window UP", with the max price) plays the bird "tweet" tone, shows a browser notification, vibrates phones and changes the tab title. On a computer this works with the page in a background tab (a small worker keeps the 10-second checks on time even when the browser slows the page's own timers). Phones pause background tabs, so on a phone alerts only arrive while the page is on screen.
+
+## Older model: live log, P&L and alerts (still logged in the background, not shown on the card)
 
 - Every call records the side's price, fee, all-in cost, P(win) and edge at the moment it fired. Once settled, P&L is `stake / cost − stake` for a win and `−stake` for a loss (stake set in the settings, default $10). The stats strip shows hit rate vs break-even, P&L and ROI, hit rate by grade, and how many Chainlink-settled calls Binance would have scored differently. Copy CSV exports all of it.
 - **Paper fills:** each call records the best ask when it fired (*Signal*) and the price your stake actually gets walking the order book plus the taker fee (*Paper fill*); P&L uses the paper fill. A second column (*+600ms*) re-reads the book 600 ms later, as if your order arrived with that delay, and the stats strip shows P&L at that delayed price too.
@@ -62,7 +66,7 @@ The window card shows BTC, the price to beat and the distance on Polymarket's Ch
 - **Chart:** Binance prices. Price to beat as its Binance equivalent (solid white), invalidation (blue dashed), target (purple) and the nearest opposing zone (grey band). OB/FVG zones have a toggle (off by default). The chart fills the space beside the window card.
 - **Every paper call logs** entry time relative to the open (negative = before), the ask, your stake's fill, the fee, the +600 ms fill and Polymarket's official result.
 - **Model freshness:** under the stats strip: training window, test window, coefficient date, and a "due for a refit" warning after 35 days.
-- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. This is where the edge is: in a live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
+- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. (An early live observation suggested the edge was here; the clean before-open test later found no proven edge for this older model.)
 - **Alerts** (bell button): a heads-up chirp when the next window shows A/A+ in the last 30 s, then the bird "tweet" tone, a browser notification, a vibration on phones and a tab-title change when the pre-open call is recorded, and on every scalp exit (take profit, stop, time exit). Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
 
 ## Trading logic (v3: trained on Polymarket's official results)

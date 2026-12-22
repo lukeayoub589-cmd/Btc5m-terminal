@@ -720,15 +720,15 @@
       C.state = rec.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = rec.dir;
       C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
       const chase = q && rec.max != null && q.price > rec.max;
-      C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket ${cents(rec.mk)} plus the fee.`
+      C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket's 10-second average ${cents(rec.mk)} plus the fee.`
         + (pNow != null && pNow < rec.pSide - 0.1 ? ` The model now says ${pct(pNow)}.` : '')
         + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(rec.max)}.`);
       C.tags = [`Called at ${clock(rec.s)}`, `Edge ${pts(rec.edge)}`];
       C.max = rec.max; C.now = q ? q.price : null;
       C.grid = [
         ['Model chance: at call / now', `${pct(rec.pSide)} / ${pct(pNow)}`],
-        ['Polymarket: at call / now', `${cents(rec.mk)} / ${cents(mkNow)}`],
-        ['Paper entry (ask + fee)', `${cents1(rec.cost)}${rec.lagCost != null ? ` · ${cents1(rec.lagCost)} at +600 ms` : ''}`],
+        ['Polymarket 10 s average: at call / now', `${cents(rec.mk)} / ${cents(mkNow)}`],
+        ['Buy price + fee: call / +0.6 s / +12 s', `${cents1(rec.cost)} / ${rec.lagCost != null ? cents1(rec.lagCost) : '…'} / ${rec.cost12 != null ? cents1(rec.cost12) : '…'}`],
         ['BTC at the call (Binance)', U.px(rec.btc)],
       ];
       return C;
