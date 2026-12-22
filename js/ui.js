@@ -36,7 +36,12 @@
       if (w.mktUp == null || w.pUp == null) ml.textContent = 'Polymarket: —';
       else {
         const m = Math.round(100 * w.mktUp), gap = u - m;
-        ml.textContent = `Polymarket says UP ${m}%${Math.abs(gap) >= 15 ? ` · ${Math.abs(gap)} pts from ours: the market sees the live settlement price and we only estimate it, so lean on the market here` : ''}`;
+        // The in-window model already uses Polymarket's price as an input, and a 15-point gap is exactly when it calls,
+        // so for it the gap is stated plainly. The old advice ("lean on the market") only applies to the older model.
+        const big = Math.abs(gap) >= 15;
+        ml.textContent = `Polymarket says UP ${m}%` + (!big ? '' : w.src === 'inwin'
+          ? ` · the model is ${Math.abs(gap)} pts ${gap > 0 ? 'higher' : 'lower'} on UP`
+          : ` · ${Math.abs(gap)} pts from ours: the market sees the live settlement price and we only estimate it, so lean on the market here`);
         ml.className = 'mkt-line' + (Math.abs(gap) >= 15 ? ' gap' : '');
       }
     }

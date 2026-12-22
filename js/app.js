@@ -298,7 +298,7 @@
     const std = app.mode === 'standard' && !feed.isDemo();
     const pUp = iw ? iw.pUp : std ? mktUp : ev ? ev.pUp : null;
     $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : std ? (mktUp != null ? `Polymarket's price (model checks from 0:10)` : 'waiting for prices') : 'model + current distance + time left';
-    U.renderWindow({ ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
+    U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
       const k = d.m1.slice(-5), v = k.reduce((s, x) => s + x.v, 0), b = k.reduce((s, x) => s + x.bv, 0);
