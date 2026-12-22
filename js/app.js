@@ -932,6 +932,9 @@
     $('mGrid').innerHTML = C.grid.map(([k, v]) => `<div><span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b></div>`).join('');
     $('mTimer').textContent = app.mode === 'scalp' && isCall ? `Window closes in ${clock(w.remaining)}` : timerText(w);
     $('mFill').style.width = `${(w.elapsed / 300) * 100}%`;
+    // Countdown ring on the call card (display only): share of the window gone, and the time left.
+    card.style.setProperty('--p', Math.min(1, Math.max(0, w.elapsed / 300)).toFixed(4));
+    if ($('mRingT')) $('mRingT').textContent = clock(w.remaining);
     $('mCut').style.left = `${((app.mode === 'standard' ? 10 : 45) / 300) * 100}%`;
     $('mBarL').textContent = app.mode === 'standard' ? '▲ checks every 10 s, 0:10 to 4:40' : '▲ 0:45 entry cutoff';
     $('mPaper').textContent = U.paperLine(app.mode, mgr, S, feed.isDemo());

@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BTC 5m callouts</title>
-<meta name="claude:search" content="A dark, phone-friendly page of UP, DOWN and WAIT callouts for Polymarket's 5-minute Bitcoin markets. A big full-width call band shows the call, the max price and the countdown; below are the current window, a candle chart, the paper track record, the model inputs and how every call was tested. Similar to a trading signal dashboard.">
+<meta name="claude:search" content="A dark, phone-friendly page of UP, DOWN and WAIT callouts for Polymarket's 5-minute Bitcoin markets. A glowing call card shows the call, the max price and a countdown ring; below are the current window, a candle chart, the paper track record, the model inputs and how every call was tested. Similar to a trading signal dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<meta name="build" content="20261222212738">
-<link rel="stylesheet" href="css/styles.css?v=20261222212738">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<meta name="build" content="20261222222235">
+<link rel="stylesheet" href="css/styles.css?v=20261222222235">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<meta name="theme-color" content="#0a0d18">
+<meta name="theme-color" content="#07080c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="BTC 5m">
@@ -49,43 +49,46 @@
 <div class="banner err" id="errBanner"><span id="errTxt"></span></div>
 <div class="banner lost" id="lostBanner"><b>DATA LOST, check Polymarket.</b> <span id="lostTxt"></span></div>
 
-<!-- The call. WAIT is calm (dark field, yellow word); UP and DOWN take over the whole band in green or red. -->
-<section class="hero" id="mainCard" data-state="wait" aria-live="polite" aria-label="The call">
-  <div class="hero-in">
-    <div class="h-top">
-      <div class="m-for" id="mFor">—</div>
+<!-- The call: one glass card. WAIT glows faintly amber; a call lights the card green or red. -->
+<div class="call-wrap">
+<section class="call" id="mainCard" data-state="wait" aria-live="polite" aria-label="The call">
+  <div class="call-grid">
+    <div class="call-main">
+      <div class="chip"><i class="chip-dot"></i><span class="m-for" id="mFor">—</span></div>
+      <div class="m-word" id="mWord">WAIT</div>
+      <div class="m-max call-only" id="mMaxBox"><span id="mMaxLbl">Max price</span><b class="num" id="mMax">—</b><small class="num" id="mNow"></small></div>
+      <div class="m-head">
+        <p class="m-why" id="mWhy">Loading live data…</p>
+        <div class="m-lean" id="mLean"></div>
+        <div class="m-tags" id="mTags"></div>
+      </div>
+      <div class="m-actions">
+        <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket <span aria-hidden="true">→</span></a>
+        <button class="btn" type="button" id="iEntered" hidden>I entered</button>
+        <button class="btn" type="button" id="iSold" hidden>I sold</button>
+        <div class="m-paper" id="mPaper">Paper: —</div>
+      </div>
+    </div>
+    <div class="call-side">
+      <div class="ring" aria-hidden="true"><div class="ring-in"><b class="num" id="mRingT">—</b><small>left in window</small></div></div>
       <div class="m-clock">
         <div class="m-timer num" id="mTimer">—</div>
         <div class="m-bar"><i id="mFill"></i><b id="mCut" title="First check"></b></div>
         <div class="m-bar-lbl"><span id="mBarL">▲ checks every 10 s, 0:10 to 4:40</span><span>close</span></div>
       </div>
     </div>
-    <div class="h-main">
-      <div class="m-word" id="mWord">WAIT</div>
-      <div class="m-max call-only" id="mMaxBox"><span id="mMaxLbl">Max price</span><b class="num" id="mMax">—</b><small class="num" id="mNow"></small></div>
-    </div>
-    <div class="m-head">
-      <p class="m-why" id="mWhy">Loading live data…</p>
-      <div class="m-lean" id="mLean"></div>
-      <div class="m-tags" id="mTags"></div>
-    </div>
-    <div class="m-grid call-only" id="mGrid"></div>
-    <div class="m-actions">
-      <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
-      <button class="btn" type="button" id="iEntered" hidden>I entered</button>
-      <button class="btn" type="button" id="iSold" hidden>I sold</button>
-      <div class="m-paper" id="mPaper">Paper: —</div>
-    </div>
-    <form class="m-form" id="realForm" hidden>
+  </div>
+  <div class="m-grid call-only" id="mGrid"></div>
+  <form class="m-form" id="realForm" hidden>
       <span id="realFormLbl">Your fill</span>
       <label>Avg price (¢)<input id="realPx" type="number" inputmode="decimal" min="1" max="99" step="0.1" required></label>
       <label>Shares<input id="realSh" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
       <button class="btn" type="submit">Save</button><button class="btn" type="button" id="realCancel">Cancel</button>
       <small>Only price and shares. Never enter a private key, seed phrase or password anywhere.</small>
     </form>
-    <div class="m-pre" id="mPre" data-state="none" hidden><b class="m-pre-word" id="mPreWord" hidden></b><span id="mPreTxt"></span><a class="m-pre-link" id="mPreLink" target="_blank" rel="noopener" hidden>Open that market ↗</a></div>
-  </div>
+  <div class="m-pre" id="mPre" data-state="none" hidden><b class="m-pre-word" id="mPreWord" hidden></b><span id="mPreTxt"></span><a class="m-pre-link" id="mPreLink" target="_blank" rel="noopener" hidden>Open that market ↗</a></div>
 </section>
+</div>
 
 <nav class="jump" aria-label="Sections">
   <a href="#window">This window</a><a href="#chartSec">Chart</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
@@ -282,15 +285,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222212738"></script>
-<script src="js/engine.js?v=20261222212738"></script>
-<script src="js/data.js?v=20261222212738"></script>
-<script src="js/preopen.js?v=20261222212738"></script>
-<script src="js/inwin.js?v=20261222212738"></script>
-<script src="js/fade.js?v=20261222212738"></script>
-<script src="js/poly.js?v=20261222212738"></script>
-<script src="js/scalp.js?v=20261222212738"></script>
-<script src="js/ui.js?v=20261222212738"></script>
-<script src="js/app.js?v=20261222212738"></script>
+<script src="js/indicators.js?v=20261222222235"></script>
+<script src="js/engine.js?v=20261222222235"></script>
+<script src="js/data.js?v=20261222222235"></script>
+<script src="js/preopen.js?v=20261222222235"></script>
+<script src="js/inwin.js?v=20261222222235"></script>
+<script src="js/fade.js?v=20261222222235"></script>
+<script src="js/poly.js?v=20261222222235"></script>
+<script src="js/scalp.js?v=20261222222235"></script>
+<script src="js/ui.js?v=20261222222235"></script>
+<script src="js/app.js?v=20261222222235"></script>
 </body>
 </html>
