@@ -487,14 +487,15 @@
         ['Invalidation (BTC, Binance)', U.px(live.inv)],
         ['Target (BTC, Binance)', U.px(live.tgt)],
       ];
-      if (max != null && pxNow != null && pxNow > max && w.elapsed <= 45) {
+      // Only an in-window (late) call flips to "don't chase"; a call bought before the open stays on screen to hold.
+      if (live.late && max != null && pxNow != null && pxNow > max && w.elapsed <= 45) {
         C.why = `${side} now costs ${cents(pxNow)}, above the ${cents(max)} the edge is worth. Don't chase.`;
         C.tags = [`${side} called`, 'Too late'];
         C.grid = [];
       } else {
         C.state = live.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = live.dir;
         C.forTxt = `${winLbl(w.start)} · hold to the result`;
-        C.why = live.late ? `Grade ${live.grade} call made after the open. Tested on real trades, entries after the open had little or no edge.` : `Grade ${live.grade} call bought before the open. Hold to the result; settles in ${clock(w.remaining)}.`;
+        C.why = live.late ? `Grade ${live.grade} call made after the open. Tested on real trades, entries after the open had little or no edge.` : `Grade ${live.grade} call bought before the open: hold to the result, settles in ${clock(w.remaining)}.${max != null && pxNow != null && pxNow > max ? ` Not in yet? Don't buy above ${cents(max)}.` : ''}`;
         C.tags = [`Grade ${live.grade}`, live.late ? 'Late, little edge' : 'Before-open entry', live.late ? null : 'Edge unproven'];
         C.max = max; C.now = pxNow;
       }
