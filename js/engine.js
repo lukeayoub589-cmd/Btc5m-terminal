@@ -580,9 +580,10 @@
     // Pre-open call for the next window (made in its last 20 s from the preview). Counts toward that window's cap.
     function issuePre(sig) {
       if (st.history.some(h => h.wStart === sig.wStart && !!h.demo === !!sig.demo)) return false;
-      st.history.push({ reconfirms: 0, result: null, ...sig, status: 'pending', late: false });
+      const rec = { reconfirms: 0, result: null, ...sig, status: 'pending', late: false };
+      st.history.push(rec);
       if (st.history.length > CAP) st.history = st.history.slice(-CAP);
-      return true;
+      return rec; // the stored record, so later updates (the +600 ms fill) land on it
     }
 
     // Fast path for live ticks between evaluations: only checks the invalidation level.

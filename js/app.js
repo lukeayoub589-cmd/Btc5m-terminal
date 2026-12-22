@@ -401,13 +401,14 @@
     const d = app.data, m1 = d.m1.map(x => ({ ...x })), lc = m1[m1.length - 1], px = app.livePx ?? d.price;
     if (!lc || lc.t !== w.end - 60000) return;
     lc.closed = true; lc.c = px; lc.h = Math.max(lc.h, px); lc.l = Math.min(lc.l, px);
-    let ev; try { ev = E.evaluate({ ...d, m1, price: px, ref: null, calib: app.calib.k }, 'standard', w.end); } catch (e) { return; }
+    // Evaluated as of the open; the live price is current, so its age is measured now (feedAges), not from the open.
+    const ag = feedAges(now), fresh = feed.isDemo() || (ag.trade < 10 && ag.book < 10);
+    let ev; try { ev = E.evaluate({ ...d, m1, price: px, priceTime: fresh ? w.end : d.priceTime, ref: null, calib: app.calib.k }, 'standard', w.end); } catch (e) { return; }
     const nq = app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 8000 ? app.nextQ : null;
     E.applyEdge(ev, nq ? (ev.dir > 0 ? nq.up : nq.dn) : (feed.isDemo() ? P.simQuote(0.5, ev.dir || 1, now) : null), Math.max(0.5, app.minEdge) / 100);
     app.preview = { w: w.end, ev };
     // Sticky: once a B-or-better call shows, keep it until the lean flips or fades below C, so a grade
     // wobbling between B and C in the last seconds doesn't make the card flicker.
-    const ag = feedAges(now), fresh = feed.isDemo() || (ag.trade < 10 && ag.book < 10);
     // A coloured call needs every filter to pass; only the price check may still be pending (handled on the card).
     const strong = fresh && ev.dir !== 0 && ['A+', 'A', 'B'].includes(ev.grade) && !ev.blocked.some(g => g.id !== 'edge' && g.id !== 'timing');
     const L = app.readyLock && app.readyLock.w === w.end ? app.readyLock : null;
@@ -430,10 +431,11 @@
           entryRel: -Math.ceil(w.remaining), pWin: ev.pWinOpen, mktPx: q.price, ask: q.ask ?? q.price, fee: q.fee, cost: q.cost,
           edge: ev.pWinOpen - q.cost, oddsSrc: feed.isDemo() ? 'sim' : 'live', mEdge: ev.mEdge, calib: ev.calib,
         };
-        if (mgr.issuePre(sig)) {
+        const rec = mgr.issuePre(sig);
+        if (rec) {
           persist(); renderRecords();
           notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window`, `Grade ${sig.grade} · buy before the open at ≤ ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
-          lagFill(sig, () => market.peek(w.end).then(x => x && (sig.dir > 0 ? x.up : x.dn)));
+          lagFill(rec, () => market.peek(w.end).then(x => x && (sig.dir > 0 ? x.up : x.dn)));
         }
       }
     }
