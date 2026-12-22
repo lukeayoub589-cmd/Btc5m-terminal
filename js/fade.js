@@ -83,10 +83,12 @@
     state.history.push(r); save(); return r;
   }
   const forWindow = w => state.history.find(h => h.w === w) || null;
+  // Unsettled calls are looked up for 3 days (Polymarket keeps results), so a page closed overnight loses none.
+  const KEEP = 3 * 86400e3;
   async function settle(resultFn, now) {
     let changed = false;
     for (const h of state.history) {
-      if (h.result != null || now < h.w + W + 15000 || now > h.w + 6 * 3600e3) continue;
+      if (h.result != null || now < h.w + W + 15000 || now > h.w + KEEP) continue;
       if (h.asked && now - h.asked < 30000) continue;
       h.asked = now;
       const m = await resultFn(h.w).catch(() => null);
@@ -97,22 +99,30 @@
         changed = true;
       }
     }
-    for (const h of state.history) if (h.result == null && now > h.w + 6 * 3600e3) { h.result = 'n/a'; changed = true; }
+    for (const h of state.history) if (h.result == null && now > h.w + KEEP) { h.result = 'n/a'; changed = true; }
     if (changed) save();
     return changed;
+  }
+  // Extra views of the same record (no change to the calls or the count): P&L at the price ~12 s after the call
+  // (hand speed), and P&L of only the calls whose price at the call was at or under the max price.
+  function extra(s) {
+    const at12 = s.filter(h => h.cost12 != null);
+    const p12 = at12.reduce((a, h) => a + (h.result === 'win' ? 1 / h.cost12 - 1 : -1), 0);
+    const inMax = s.filter(h => h.price != null && h.max != null && h.price <= h.max + 1e-9);
+    return { n12: at12.length, pnl12: p12, nMax: inMax.length, winsMax: inMax.filter(h => h.result === 'win').length, pnlMax: inMax.reduce((a, h) => a + h.pnlPerDollar, 0) };
   }
   // Saturday or Sunday in UTC (the window's open). Logged so weekend and weekday records can be read separately.
   const weekend = w => { const d = new Date(w).getUTCDay(); return d === 0 || d === 6; };
   function stats(only) {
     const s = state.history.filter(h => (h.result === 'win' || h.result === 'loss') && h.pnlPerDollar != null && (only == null || weekend(h.w) === (only === 'weekend')));
     const costs = s.map(h => h.lagCost ?? h.cost);
-    return { n: s.length, wins: s.filter(h => h.result === 'win').length, pnl: s.reduce((a, h) => a + h.pnlPerDollar, 0), avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => h.result == null).length, target: 200, since: state.since };
+    return { ...extra(s), n: s.length, wins: s.filter(h => h.result === 'win').length, pnl: s.reduce((a, h) => a + h.pnlPerDollar, 0), avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => h.result == null).length, target: 200, since: state.since };
   }
   function csv() {
     const iso = t => new Date(t).toISOString();
-    return ['time_utc,window_utc,minutes_before_open,side,model_chance,max_price,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,day_utc',
+    return ['time_utc,window_utc,minutes_before_open,side,model_chance,max_price,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,day_utc,price_12s,cost_12s,seconds_to_12s_price,at_or_under_max',
       ...state.history.map(h => [iso(h.t), iso(h.w), h.lead, h.dir > 0 ? 'UP' : 'DOWN', h.pSide?.toFixed(4), h.max?.toFixed(4), h.ask ?? '', h.price?.toFixed(4) ?? '', h.fee?.toFixed(5) ?? '', h.cost?.toFixed(4) ?? '',
-        h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model, weekend(h.w) ? 'weekend' : 'weekday'].join(','))].join('\n');
+        h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model, weekend(h.w) ? 'weekend' : 'weekday', h.px12 != null ? h.px12.toFixed(4) : '', h.cost12 != null ? h.cost12.toFixed(4) : '', h.d12 != null ? h.d12.toFixed(1) : '', h.price != null && h.max != null ? (h.price <= h.max + 1e-9 ? 'yes' : 'no') : ''].join(','))].join('\n');
   }
   root.FADE = { MODEL, weekend, state, save, bars, predict, decide, maxPrice, issue, forWindow, settle, stats, csv };
 })(window);

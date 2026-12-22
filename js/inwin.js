@@ -138,10 +138,12 @@
     state.history.push(r); save(); return r;
   }
   function forWindow(w, demo) { return state.history.find(h => h.w === w && !!h.demo === !!demo) || null; }
+  // Unsettled calls are looked up for 3 days (Polymarket keeps results), so a page closed overnight loses none.
+  const KEEP = 3 * 86400e3;
   async function settle(resultFn, now) {
     let changed = false;
     for (const h of state.history) {
-      if (h.result != null || h.demo || now < h.w + W + 15000 || now > h.w + 6 * 3600e3) continue;
+      if (h.result != null || h.demo || now < h.w + W + 15000 || now > h.w + KEEP) continue;
       if (h.asked && now - h.asked < 30000) continue;
       h.asked = now;
       const m = await resultFn(h.w).catch(() => null);
@@ -153,23 +155,32 @@
         changed = true;
       }
     }
-    for (const h of state.history) if (h.result == null && !h.demo && now > h.w + 6 * 3600e3) { h.result = 'n/a'; changed = true; }
+    for (const h of state.history) if (h.result == null && !h.demo && now > h.w + KEEP) { h.result = 'n/a'; changed = true; }
     if (changed) save();
     return changed;
   }
   const PAPER_TARGET = 200;
+
+  // Extra views of the same record (no change to the calls or the count): P&L at the price ~12 s after the call
+  // (hand speed), and P&L of only the calls whose price at the call was at or under the max price.
+  function extra(s) {
+    const at12 = s.filter(h => h.cost12 != null);
+    const p12 = at12.reduce((a, h) => a + (h.result === 'win' ? 1 / h.cost12 - 1 : -1), 0);
+    const inMax = s.filter(h => h.price != null && h.max != null && h.price <= h.max + 1e-9);
+    return { n12: at12.length, pnl12: p12, nMax: inMax.length, winsMax: inMax.filter(h => h.result === 'win').length, pnlMax: inMax.reduce((a, h) => a + h.pnlPerDollar, 0) };
+  }
   function stats() {
     const s = state.history.filter(h => !h.demo && (h.result === 'win' || h.result === 'loss'));
     const n = s.length, wins = s.filter(h => h.result === 'win').length;
     const pnl = s.reduce((a, h) => a + h.pnlPerDollar, 0); // per $1 a call
     const costs = s.map(h => h.lagCost ?? h.cost).filter(Number.isFinite);
-    return { n, wins, pnl, avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => !h.demo && h.result == null).length, target: PAPER_TARGET, since: state.since };
+    return { ...extra(s), n, wins, pnl, avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => !h.demo && h.result == null).length, target: PAPER_TARGET, since: state.since };
   }
   function csv() {
-    const head = 'time_utc,window_utc,check_s,side,model_chance,polymarket_mid_side,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model';
+    const head = 'time_utc,window_utc,check_s,side,model_chance,polymarket_mid_side,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,price_12s,cost_12s,seconds_to_12s_price,at_or_under_max';
     const iso = t => new Date(t).toISOString();
     const rows = state.history.filter(h => !h.demo).map(h => [iso(h.t), iso(h.w), h.s, h.dir > 0 ? 'UP' : 'DOWN', h.pSide?.toFixed(4), h.mk?.toFixed(4), h.ask ?? '', h.price?.toFixed(4), h.fee?.toFixed(5), h.cost?.toFixed(4),
-      h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model].join(','));
+      h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model, h.px12 != null ? h.px12.toFixed(4) : '', h.cost12 != null ? h.cost12.toFixed(4) : '', h.d12 != null ? h.d12.toFixed(1) : '', h.price != null && h.max != null ? (h.price <= h.max + 1e-9 ? 'yes' : 'no') : ''].join(','));
     return [head, ...rows].join('\n');
   }
 

@@ -376,3 +376,5 @@ details.more[open] > summary h2::before { content: '−'; }
 .m-pre-word[hidden] { display: none; }
 #fadeTbl small { color: var(--dim); }
 @media (max-width: 420px) { .m-timer { font-size: 14.5px; letter-spacing: -.01em; } }
+.m-pre-link { font-weight: 700; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.m-pre-link[hidden] { display: none; }

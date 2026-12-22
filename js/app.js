@@ -475,6 +475,11 @@
             notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
             U.toast(`${side} · model ${pct(rec.pSide)} vs ${cents(rec.mk)} · max ${cents(rec.max)}`);
             setTimeout(() => market.refresh(feed.now()).then(() => market.quote(rec.dir)).then(q2 => { if (q2) { rec.lagPx = q2.price; rec.lagCost = q2.cost; I.save(); renderInwRecords(); } }).catch(() => {}), 600);
+            // Hand-speed price: the same order about 12 s later (kept only if taken 9-20 s after the call; hidden tabs can delay timers).
+            setTimeout(() => market.refresh(feed.now()).then(() => {
+              const d = (feed.now() - rec.t) / 1000, q3 = market.state.wStart === rec.w ? market.quote(rec.dir) : null;
+              if (q3 && d >= 9 && d <= 20) { rec.px12 = q3.price; rec.cost12 = q3.cost; rec.d12 = d; I.save(); renderInwRecords(); }
+            }).catch(() => {}), 12000);
           }
         }
       }
@@ -548,6 +553,11 @@
             if (rec.cost == null) Object.assign(rec, { ask: y.ask, price: y.price, fee: y.fee, cost: y.cost });
             FD.save(); renderFadeRecords();
           }), 600);
+          // Hand-speed price about 12 s after the call (kept only if taken 9-20 s after; hidden tabs can delay timers).
+          setTimeout(() => price(1).then(y => {
+            const dd = (feed.now() - rec.t) / 1000;
+            if (y && dd >= 9 && dd <= 20) { rec.px12 = y.price; rec.cost12 = y.cost; rec.d12 = dd; FD.save(); renderFadeRecords(); }
+          }), 12000);
         }
       }
     } catch (e) {
@@ -588,12 +598,15 @@
     el.hidden = !txt; el.dataset.state = st;
     $('mPreWord').textContent = word; $('mPreWord').hidden = !word;
     $('mPreTxt').textContent = txt;
+    // Direct link to the called window's market (the next one before the open), so it's one tap away.
+    const lk = $('mPreLink'); lk.hidden = !rec; if (rec) lk.href = `https://polymarket.com/event/btc-updown-5m-${Math.round(rec.w / 1000)}`;
   }
   function renderFadeRecords() {
     const tb = $('fadeTbl'); if (!tb) return;
     const st = FD.stats(), stake = app.stake;
     const money = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
     $('fadeStats').textContent = `${st.n}/${st.target} calls settled${st.open ? `, ${st.open} open` : ''} · won ${st.wins}${st.n ? ` (${Math.round(100 * st.wins / st.n)}%)` : ''} · P&L after fees at the 600 ms price: ${money(st.pnl * stake)} at $${stake} a call${st.avgCost != null ? ` · average entry ${cents1(st.avgCost)}` : ''} · ${st.n < st.target ? 'Unproven' : 'sample complete'} · counting since ${new Date(st.since).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    $('fadeStats').textContent += extraLine(st, stake);
     const part = k => { const x = FD.stats(k); return x.n ? `${x.n} settled, won ${x.wins}, ${money(x.pnl * stake)}` : 'none settled'; };
     $('fadeSplit').textContent = `Weekend (Sat-Sun UTC): ${part('weekend')} · Weekdays: ${part('weekday')}. Kept apart because weekend calls did better in the history tests; too few calls to filter on yet.`;
     const rows = FD.state.history.slice(-150).reverse();
@@ -620,11 +633,19 @@
     ];
     el.innerHTML = rows.map(([k, v]) => `<span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b>`).join('');
   }
+  // "Only calls at or under the max price" and "priced 12 s after the call" next to the main 600 ms number.
+  function extraLine(st, stake) {
+    const m = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x * stake).toFixed(2)}`;
+    const a = st.nMax ? ` · only calls at or under the max price: ${st.nMax}, won ${st.winsMax}, ${m(st.pnlMax)}` : '';
+    const b = st.n12 ? ` · priced 12 s after the call (hand speed): ${m(st.pnl12)} over ${st.n12}` : '';
+    return a + b;
+  }
   function renderInwRecords() {
     renderInwInputs();
     const st = I.stats(), stake = app.stake;
     const money = x => `${x >= 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
     $('inwStats').textContent = `${st.n}/${st.target} calls settled${st.open ? `, ${st.open} open` : ''} · won ${st.wins}${st.n ? ` (${Math.round(100 * st.wins / st.n)}%)` : ''} · P&L after fees at the 600 ms price: ${money(st.pnl * stake)} at $${stake} a call${st.avgCost != null ? ` · average entry ${cents1(st.avgCost)}` : ''} · ${st.n < st.target ? 'Unproven' : 'sample complete'} · counting since ${new Date(st.since).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    $('inwStats').textContent += extraLine(st, stake);
     const rows = I.state.history.filter(h => !h.demo).slice(-150).reverse();
     $('inwTbl').querySelector('tbody').innerHTML = rows.length ? rows.map(h => `<tr><td>${U.hhmmss(h.t)}</td><td>${U.hhmm(h.w)}</td><td>${clock(h.s)}</td><td class="${h.dir > 0 ? 'up' : 'down'}">${h.dir > 0 ? 'UP' : 'DOWN'}</td><td>${pct(h.pSide)}</td><td>${cents(h.mk)}</td><td>${cents1(h.cost)}</td><td>${h.lagCost != null ? cents1(h.lagCost) : '—'}</td><td class="${h.result === 'win' ? 'res-win' : h.result === 'loss' ? 'res-loss' : ''}">${h.result === 'win' ? 'Won' : h.result === 'loss' ? 'Lost' : h.result === 'n/a' ? 'n/a' : 'Open'}</td><td>${h.pnlPerDollar != null ? money(h.pnlPerDollar * stake) : '—'}</td></tr>`).join('')
       : '<tr><td colspan="10" class="empty-row">No calls yet. A call is made when, at a 10-second check, the model beats Polymarket\'s price plus the fee by 15 points on a side priced 55-85¢.</td></tr>';
