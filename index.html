@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222130024">
-<link rel="stylesheet" href="css/styles.css?v=20261222130024">
+<meta name="build" content="20261222193828">
+<link rel="stylesheet" href="css/styles.css?v=20261222193828">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -201,7 +201,9 @@
           <tr><td>10–15 s after (clicking by hand)</td><td>2,133</td><td>78.2%</td><td>+1.6% (−0.7 to +3.8)</td></tr>
           <tr><td>10–15 s after, cautious price</td><td>2,133</td><td>78.2%</td><td>+0.5% (−1.7 to +2.6)</td></tr></table>
           <small>Ranges are 90%. Prices are real taker buys on that side in the stated seconds (average price of that second, or its highest for "cautious"), with the 0.05 × p(1−p) fee. The hold-out weeks had a lower fee in reality; the test charges today's.</small></li>
-        <li>So: a small edge if you buy within a few seconds; at hand-clicking speed it is roughly break-even and not proven. The live record below is the real test (200 calls).</li>
+        <li><b>Backtest, Aug 20–Sep 19 2026</b> (31 days never used for anything; same model and rule, nothing changed): at 10–15 s, 2,159 calls, 76.4% won, average cost 77.5¢, <b>ROI −1.3%</b> (−3.2 to +0.9), cautious −2.4%. At 1–5 s: +1.2% (−0.8 to +3.1), cautious −2.0%. Buying only at or under the max price: −1.7%.</li>
+        <li><b>Both clean periods together</b> (Aug 20–Oct 17, 4,292 calls): +0.2% (−1.4 to +1.7) at 10–15 s; +2.5% (+1.0 to +3.9) at 1–5 s, −0.4% at a cautious price.</li>
+        <li><b>So: no edge at hand-clicking speed.</b> A small edge only if bought within a few seconds at typical prices. The live record below keeps counting.</li>
         <li>Live check (Dec 22, 12:00-12:50 UTC): 266 checks the page made in 10 windows were rebuilt offline exactly the tested way. BTC inputs were identical and 264 of 266 decisions matched. The 2 that differed were early checks where Polymarket's order-book price (what the page reads) and its trade prices (what the test used) were far apart; of the page's 2 calls in that hour, 1 was also a test call. This check found and fixed a timing bug: the page had been using a half-formed last second of BTC data.</li>
         <li>Tried and dropped: resting limit orders (they fill mostly on losing calls: −2.5% to −8.5%); 30–60 s scalps of the Polymarket price (+2.6% at bot speed, about 0% at hand speed); an 8-point rule at any price (more calls, −2.0% at hand speed); a settlement-average fix to the distance input (more accurate, not more profitable).</li>
       </ul></div>
@@ -268,15 +270,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222130024"></script>
-<script src="js/engine.js?v=20261222130024"></script>
-<script src="js/data.js?v=20261222130024"></script>
-<script src="js/preopen.js?v=20261222130024"></script>
-<script src="js/inwin.js?v=20261222130024"></script>
-<script src="js/fade.js?v=20261222130024"></script>
-<script src="js/poly.js?v=20261222130024"></script>
-<script src="js/scalp.js?v=20261222130024"></script>
-<script src="js/ui.js?v=20261222130024"></script>
-<script src="js/app.js?v=20261222130024"></script>
+<script src="js/indicators.js?v=20261222193828"></script>
+<script src="js/engine.js?v=20261222193828"></script>
+<script src="js/data.js?v=20261222193828"></script>
+<script src="js/preopen.js?v=20261222193828"></script>
+<script src="js/inwin.js?v=20261222193828"></script>
+<script src="js/fade.js?v=20261222193828"></script>
+<script src="js/poly.js?v=20261222193828"></script>
+<script src="js/scalp.js?v=20261222193828"></script>
+<script src="js/ui.js?v=20261222193828"></script>
+<script src="js/app.js?v=20261222193828"></script>
 </body>
 </html>

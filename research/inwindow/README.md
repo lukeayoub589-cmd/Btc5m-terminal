@@ -30,9 +30,13 @@ Chosen among 30 margin/price-band variants using Nov 20–Dec 9 only, aiming at 
 | Oct 18–Nov 19 (model fit on Nov 20–Dec 22) | 2,615 | – | +3.5% ±1.7 | +0.3% ±1.8 |
 | **Hold-out Sep 20–Oct 17** (model fit on Oct 18–Dec 22, checked once) | 2,161 | 78.5% | **+3.9%** (+2.0 to +5.9) | **+1.6%** (−0.7 to +3.8) |
 | Hold-out, cautious price | 2,161 | 78.5% | +1.1% (−0.8 to +3.1) | +0.5% (−1.7 to +2.6) |
+| **Backtest Aug 20–Sep 19** (31 days never used for anything; shipped model and rule unchanged; `backtest_aug.py`) | 2,184 / 2,159 | 76.7% / 76.4% | **+1.2%** (−0.8 to +3.1) | **−1.3%** (−3.2 to +0.9) |
+| Backtest, cautious price | 2,184 / 2,159 | | −2.0% (−3.8 to −0.1) | −2.4% (−4.3 to −0.2) |
+| Backtest, hand speed, only at or under the card's max price | 1,438 | 71.4% | | −1.7% (−4.8 to +1.0) |
+| **Both clean periods together** (Aug 20–Oct 17) | 4,345 / 4,292 | 77.6% / 77.3% | **+2.5%** (+1.0 to +3.9), cautious −0.4% | **+0.2%** (−1.4 to +1.7), cautious −0.9% |
 
 The model predicts slightly better than Polymarket's own price (hold-out log-loss 0.4949 vs 0.5023).
-At hand-clicking speed the edge is small and not proven. The live record (200 calls) is the real test.
+Verdict after the Aug 20–Sep 19 backtest (Dec 22, asked for by Luke): **no edge at hand-clicking speed** (+0.2% over 4,292 calls in both clean periods, range −1.4 to +1.7; negative in 4 of 5 August–September weeks). At bot speed (1–5 s) a small edge at typical prices (+2.5%) that disappears at cautious prices (−0.4%). Prices are real taker trades; fee 0.05 × p(1−p) (the real rate then was 0.01: −0.4% at hand speed in August–September).
 
 ## Tried and dropped (all reported, including losers)
 - 8-point rule at any price: hold-out +0.8% (1–5 s), −2.0% (10–15 s), 253 calls/day.
