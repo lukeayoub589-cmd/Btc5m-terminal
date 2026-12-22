@@ -93,7 +93,7 @@
     $('distLbl').textContent = src !== 'binance' ? 'Distance (est. Chainlink now)' : 'Distance (Binance vs Binance open)';
     // Chainlink distance ≈ Binance move since the open, because the basis is measured at the open.
     const p = price ?? ev.price;
-    const dist = !open ? null : cl && ev.window.bnOpen != null ? p - ev.window.bnOpen : p - open;
+    const dist = !open ? null : src !== 'binance' ? p - (ev.window.basis || 0) - open : p - open; // est. Chainlink now − price to beat
     const dEl = $('distPx');
     dEl.textContent = dist == null ? '—' : sgn(dist);
     dEl.className = 'num ' + (dist == null ? '' : dist >= 0 ? 'up' : 'down');
