@@ -20,6 +20,7 @@
   };
   $('minEdge').value = app.minEdge; $('stake').value = app.stake;
   const mgr = E.createManager({ history: saved.history || [], active: saved.active && saved.active.status === 'live' ? saved.active : null });
+  setTimeout(() => { updateCalib(); U.renderHistory(mgr); }, 0);
   // Simulated signals are never saved, so they can't pollute live stats after a reload.
   const persist = () => { const a = mgr.state.active; store.save({ mode: app.mode, tf: app.tf, history: mgr.state.history.filter(h => !h.demo), active: a && !a.demo ? a : null, mktUp: $('mktUp').value, minEdge: app.minEdge, stake: app.stake, alerts: app.alerts }); };
   if (saved.mktUp) $('mktUp').value = saved.mktUp;
@@ -55,7 +56,11 @@
     const w = E.windowInfo(now).start, o = refOpen(w);
     const c5 = d.m5.find(x => x.t === w);
     if (!o || !c5) return null;
-    app.basis = c5.o - o;
+    // Estimated Chainlink now = Binance now − basis. One window's basis is a single noisy sample (Chainlink
+    // updates on deviation, so its open can lag), so use the rolling median when 5+ windows are known.
+    app.basisNow = c5.o - o;
+    const rb = rollingBasis();
+    app.basis = rb && rb.n >= 5 ? rb.med : app.basisNow;
     return { open: o, price: d.price - app.basis, src: 'chainlink' };
   }
   const settleRef = {
@@ -87,10 +92,56 @@
     return null;
   }
   function evaluate(d, now) {
+    const rb = rollingBasis();
+    d.calib = app.calib.k; d.basisMad = rb ? rb.mad : 0;
     const ev = E.evaluate(d, app.mode, now);
     const q = quotes(ev, now);
-    E.applyEdge(ev, q ? (ev.dir > 0 ? q.up : q.dn) : null, app.minEdge / 100);
+    E.applyEdge(ev, q ? (ev.dir > 0 ? q.up : q.dn) : null, Math.max(0.5, app.minEdge) / 100);
+    // Data-age gate: no new call if the last Binance trade or Polymarket book is more than 10 s old.
+    if (!feed.isDemo()) {
+      const ages = feedAges(now);
+      const ok = ages.trade < 10 && ages.book < 10;
+      ev.gates.push({ id: 'feeds', label: 'Price and odds fresh', ok, detail: `trade ${fmtAge(ages.trade)} · book ${fmtAge(ages.book)}` });
+      ev.blocked = ev.gates.filter(g => !g.ok);
+      ev.actionable = ev.actionable && ok;
+      ev.bias = ev.actionable ? (ev.dir > 0 ? 'UP' : 'DOWN') : 'NEUTRAL';
+    }
     return ev;
+  }
+  const fmtAge = s => !Number.isFinite(s) ? '—' : s < 10 ? `${s.toFixed(1)}s` : `${Math.round(s)}s`;
+  function feedAges(now) {
+    return { trade: app.tickAt ? (Date.now() - app.tickAt) / 1000 : Infinity, book: market.state.ok && market.state.t ? (now - market.state.t) / 1000 : Infinity };
+  }
+
+  // Rolling Binance−Chainlink basis: median (and median abs deviation) of Binance 5m open − Polymarket's
+  // priceToBeat over the last 20 windows that have both.
+  function rollingBasis() {
+    if (!app.data || feed.isDemo()) return null;
+    const xs = [];
+    for (const [w, m] of market.cache) {
+      if (!m || !m.priceToBeat) continue;
+      const c = app.data.m5.find(x => x.t === w);
+      if (c) xs.push([w, c.o - m.priceToBeat]);
+    }
+    xs.sort((a, b) => b[0] - a[0]);
+    const v = xs.slice(0, 20).map(x => x[1]);
+    if (v.length < 3) return null;
+    const med = a => { const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+    const m = med(v);
+    return { med: m, mad: med(v.map(x => Math.abs(x - m))), n: v.length };
+  }
+
+  // Adaptive calibration: blend the held-out multiplier (1.8×) with what the last 80 settled live calls
+  // imply, weighted by sample size (n / (n + 60)), and hard-bounded to 1.4–2.2×.
+  app.calib = { k: 1.8, n: 0, h: null };
+  function updateCalib() {
+    const S = mgr.state.history.filter(h => !h.demo && (h.result === 'win' || h.result === 'loss') && h.mEdge > 0).slice(-80);
+    const n = S.length;
+    if (n < 10) { app.calib = { k: 1.8, n, h: n ? S.filter(h => h.result === 'win').length / n : null }; return; }
+    const h = S.filter(x => x.result === 'win').length / n, me = S.reduce((a, x) => a + x.mEdge, 0) / n;
+    const kObs = (h - 0.5) / Math.max(me, 0.01), wt = n / (n + 60);
+    app.calib = { k: Math.min(2.2, Math.max(1.4, 1.8 * (1 - wt) + kObs * wt)), n, h };
+    window.APP_CALIB = app.calib;
   }
   function renderMarket() {
     const now = feed.now();
@@ -106,7 +157,9 @@
     U.renderMarket(ev ? ev.pUp : null, q, status, app.minEdge / 100, st.market && st.market.slug);
     const m = st.market;
     const parts = [];
-    if (ev && ev.window.openSrc === 'chainlink' && app.basis != null) parts.push(`Chainlink open from Polymarket · Binance ${app.basis >= 0 ? '+' : '−'}$${Math.abs(app.basis).toFixed(1)} vs Chainlink`);
+    if (ev && ev.window.openSrc === 'chainlink' && app.basis != null) parts.push(`Chainlink open from Polymarket · Binance ${app.basisNow >= 0 ? '+' : '−'}$${Math.abs(app.basisNow).toFixed(0)} vs Chainlink at this open`);
+    const rb = rollingBasis();
+    if (rb) parts.push(`Basis (median of ${rb.n}) ${rb.med >= 0 ? '+' : '−'}$${Math.abs(rb.med).toFixed(0)} ± $${rb.mad.toFixed(0)} · ${rb.mad < 8 ? 'stable' : rb.mad < 20 ? 'moderate' : 'unstable, price-to-beat filter widened'}`);
     else if (!feed.isDemo()) parts.push('Chainlink open not published yet: using Binance open');
     if (m) parts.push(`fee ${m.fee.rate}×(p(1−p))${m.fee.exponent !== 1 ? '^' + m.fee.exponent : ''}${m.fee.source === 'default' ? ' (default)' : ''}`);
     if (st.err && !feed.isDemo()) parts.push(`odds error: ${st.err}`);
@@ -178,7 +231,8 @@
     el.textContent = p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (prevPx != null && p !== prevPx) el.style.color = p > prevPx ? 'var(--up)' : 'var(--down)';
     prevPx = p;
-    const b = feed.isDemo() ? null : (latestBasis() ?? app.basis);
+    const rb = feed.isDemo() ? null : rollingBasis();
+    const b = feed.isDemo() ? null : (rb && rb.n >= 5 ? rb.med : app.basis ?? latestBasis());
     $('pxCl').textContent = b == null ? '' : `≈ ${U.px(p - b)} on Polymarket (Chainlink)`;
     clearTimeout(renderPrice._t); renderPrice._t = setTimeout(() => { el.style.color = ''; }, 500);
     if (app.ev) {
@@ -217,16 +271,19 @@
       await mk;
       const now = feed.now();
       if (app.livePx && !d.demo && now - d.priceTime < 5000) d.price = app.livePx;
+      if (!d.demo && (!app.tickAt || Date.now() - app.tickAt > 2000)) app.tickAt = Date.now(); // REST price is fresh too
       d.ref = buildRef(d, now);
       app.data = d;
       app.ev = evaluate(d, now);
       const events = mgr.step(app.ev, now);
-      mgr.resolve(d.m5, now, d.demo ? null : settleRef);
+      if (mgr.resolve(d.m5, now, d.demo ? null : settleRef)) updateCalib();
       fetchResults(now);
       if (events.includes('issued')) {
         const s = mgr.state.active;
         U.toast(`${s.dir > 0 ? 'UP' : 'DOWN'} · grade ${s.grade} · ${s.conf}%${s.cost ? ` · pay ${(100 * s.cost).toFixed(1)}¢ (edge +${(100 * s.edge).toFixed(1)}¢)` : ''} · invalidates ${U.px(s.inv)}`, s.dir > 0 ? 'up' : 'down');
         fireAlert(s);
+        // Second paper fill: re-read the book ~600 ms later, as if your order arrived with that delay.
+        if (!s.demo) setTimeout(() => market.refresh(feed.now()).then(() => { const q = market.quote(s.dir); if (q) { s.lagCost = q.cost; persist(); U.renderHistory(mgr); } }), 600);
       } else if (events.includes('invalidated')) U.toast(`Signal invalidated: ${mgr.state.active.endReason}`, 'down');
       persist();
       app.lastErr = null;
@@ -295,7 +352,10 @@
     let kind = 'wait', verb = 'WAIT', sub = '', max = null, nowTxt = '';
     const a = mgr.state.active;
     const live = a && a.status === 'live' && a.wStart === w.start ? a : null;
-    const pv = app.preview && app.preview.w === w.end && w.remaining <= 20 ? app.preview.ev : null;
+    const pv0 = app.preview && app.preview.w === w.end && w.remaining <= 40 ? app.preview.ev : null;
+    const pv = app.readyLock && app.readyLock.w === w.end && w.remaining <= 40 ? app.readyLock.ev : pv0;
+    // Through the open: keep the pre-open call and its max price on screen until the first evaluation of the new window lands.
+    const carry = app.readyLock && app.readyLock.w === w.start && w.elapsed <= 45 && !(app.ev && app.ev.window.start === w.start && app.ev.t >= w.start) ? app.readyLock.ev : null;
     if (live) {
       const side = live.dir > 0 ? 'UP' : 'DOWN';
       const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
@@ -307,28 +367,44 @@
       if (max != null && px != null && px > max) { kind = 'wait'; verb = `${side}: TOO LATE`; sub = `The price ran past what the edge is worth (${cents(px)} vs max ${cents(max)}). Don't chase it. Wait for the next window.`; }
       else { kind = live.dir > 0 ? 'buy-up' : 'buy-down'; verb = `BUY ${side}`; sub = `Grade ${live.grade} call for the ${new Date(w.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} window. Hold to the result; it settles in ${E.fmtClock(Math.ceil(w.remaining))}. Invalidated if BTC trades through ${U.px(live.inv)}.`; }
       link(market.state.market && market.state.market.slug);
+    } else if (carry && carry.dir !== 0 && ['A+', 'A', 'B'].includes(carry.grade)) {
+      // The window just opened: the market already switched; keep the pre-open call's max price up while the
+      // first evaluation of the new window runs (it confirms or drops the call within a few seconds).
+      const side = carry.dir > 0 ? 'UP' : 'DOWN';
+      max = maxPrice(carry.pWinOpen, r);
+      const q = feed.isDemo() ? null : market.quote(carry.dir);
+      nowTxt = q ? `now ${cents(q.price)}` : '';
+      const late = q && max != null && q.price > max;
+      kind = late ? 'wait' : (carry.dir > 0 ? 'buy-up' : 'buy-down');
+      verb = late ? `${side}: TOO LATE` : `OPEN: ${side}`;
+      sub = late ? `The window opened and ${side} already costs more than the edge is worth. Don't chase it.` : `Window open ${Math.floor(w.elapsed)}s. Provisional grade ${carry.grade} from the pre-open read; confirming on live data now. Buy only at or below the max price.`;
+      link(market.state.market && market.state.market.slug);
     } else if (pv && pv.dir !== 0 && ['A+', 'A', 'B'].includes(pv.grade)) {
       const side = pv.dir > 0 ? 'UP' : 'DOWN';
       max = maxPrice(pv.pWinOpen, r);
       const nq = app.nextQ && app.nextQ.w === w.end ? (pv.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
       nowTxt = nq ? `now ${cents(nq.price)}` : '';
       const ok = nq && max != null && nq.price <= max;
-      kind = 'ready'; verb = `GET READY: ${side}`;
-      sub = `Provisional grade ${pv.grade} for the next window, which opens in ${Math.ceil(w.remaining)}s. ${ok ? `${side} is cheap enough right now, so you can buy before the open.` : 'Buy only at or below the max price.'} The price usually jumps within seconds of the open.`;
+      const pricey = nq && max != null && nq.price > max;
+      kind = pricey ? 'wait' : 'ready'; verb = pricey ? `${side}: ALREADY PRICED IN` : `GET READY: ${side}`;
+      sub = `Provisional grade ${pv.grade}${pv.held ? ' (signal softened slightly, still same side)' : ''} for the next window, which opens in ${Math.ceil(w.remaining)}s. ${ok ? `${side} is cheap enough right now, so you can buy before the open.` : pricey ? `The market already charges ${cents(nq.price)}, above the ${cents(max)} the edge is worth. Skip unless it drops back.` : 'Buy only at or below the max price.'} The price usually jumps within seconds of the open.`;
       link(app.nextQ && app.nextQ.slug);
     } else {
-      const toNext = Math.max(0, w.remaining - 20);
+      const toNext = Math.max(0, w.remaining - 40);
       const why = app.ev && app.ev.window.start === w.start
-        ? (w.elapsed > 45 ? 'Entries for this window are closed.' : app.ev.blocked.length ? `No trade: ${app.ev.blocked.map(g => g.label.toLowerCase()).slice(0, 2).join(', ')}.` : `Grade ${app.ev.grade} is too weak.`)
+        ? (w.elapsed > 45 ? 'Entries for this window are closed.' : app.ev.blocked.length ? `Blocked: ${app.ev.blocked.map(g => `${g.label.toLowerCase()}${g.detail ? ` (${g.detail})` : ''}`).join('; ')}.` : `Grade ${app.ev.grade} is too weak.`)
         : 'Evaluating…';
       sub = pv ? `${why} The next window (opens in ${Math.ceil(w.remaining)}s) looks weak: ${pv.dir === 0 ? 'no lean' : `${pv.dir > 0 ? 'UP' : 'DOWN'} grade ${pv.grade}`}. Likely no trade.`
-        : `${why} Next look in ${E.fmtClock(Math.ceil(toNext))}: the call for the next window shows here 20 seconds before it opens.`;
+        : `${why} Next look in ${E.fmtClock(Math.ceil(toNext))}: the call for the next window shows here 40 seconds before it opens.`;
       link(market.state.market && market.state.market.slug);
     }
     card.dataset.kind = kind;
     $('actVerb').textContent = verb; $('actSub').textContent = sub;
     $('actMaxLbl').textContent = max != null ? 'Pay up to' : 'Max price';
     $('actMax').textContent = cents(max); $('actNow').textContent = nowTxt;
+    // Green while the ask is 2¢+ under the max price, amber within 2¢ of it, red above it.
+    const nowPx = parseFloat((nowTxt.match(/[\d.]+/) || [])[0]) / 100;
+    $('actMax').className = 'num ' + (max == null || !Number.isFinite(nowPx) ? '' : nowPx <= max - 0.02 ? 'ok' : nowPx <= max ? 'near' : 'over');
     // Pressure: taker buy share over the last 5 minutes (incl. the forming minute) and book imbalance.
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
@@ -344,6 +420,21 @@
   setInterval(() => {
     const now = feed.now(), w = E.windowInfo(now);
     $('winLeft').textContent = E.fmtClock(Math.ceil(w.remaining - 0.05));
+    if (app.lastWs !== w.start) { app.lastWs = w.start; if (!feed.isDemo()) market.refresh(now).then(renderMarket); }
+    // Header: in the last 30 s, a compact countdown with the provisional next call and edge left at the current price.
+    const hn = $('hdrNext'), pv = app.readyLock && app.readyLock.w === w.end ? app.readyLock.ev : null;
+    if (pv && w.remaining <= 30 && pv.dir !== 0 && ['A+', 'A', 'B'].includes(pv.grade)) {
+      const nq = app.nextQ && app.nextQ.w === w.end ? (pv.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
+      const e = nq ? pv.pWinOpen - nq.cost : null;
+      hn.hidden = false; hn.className = 'hdr-next ' + (pv.dir > 0 ? 'up' : 'down');
+      hn.textContent = `Next ${pv.dir > 0 ? 'UP' : 'DOWN'} ${pv.grade} · ${E.fmtClock(Math.ceil(w.remaining))}${e != null ? ` · edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢` : ''}`;
+    } else hn.hidden = true;
+    if (!feed.isDemo()) {
+      const a = feedAges(now), el = $('ages');
+      el.hidden = false;
+      el.textContent = `trade ${fmtAge(a.trade)} · book ${fmtAge(a.book)}`;
+      el.className = 'ages num ' + (a.trade >= 10 || a.book >= 10 ? 'down' : a.trade >= 4 || a.book >= 6 ? 'amber' : 'mute');
+    } else $('ages').hidden = true;
     $('refreshTxt').textContent = `${Math.ceil(Math.max(0, app.nextAt - now) / 1000)}s`;
   }, 250);
 
@@ -353,13 +444,20 @@
   let warned = 0;
   setInterval(() => {
     const el = $('nextPrev'), now = feed.now(), w = E.windowInfo(now);
-    if (!app.data || w.remaining > 20) { el.hidden = true; return; }
+    if (!app.data || w.remaining > 40) { el.hidden = true; return; }
     const d = app.data, m1 = d.m1.map(x => ({ ...x })), lc = m1[m1.length - 1], px = app.livePx ?? d.price;
     if (!lc || lc.t !== w.end - 60000) { el.hidden = true; return; }
     lc.closed = true; lc.c = px; lc.h = Math.max(lc.h, px); lc.l = Math.min(lc.l, px);
     let ev; try { ev = E.evaluate({ ...d, m1, price: px, ref: null }, app.mode, w.end); } catch (e) { el.hidden = true; return; }
     el.hidden = false;
     app.preview = { w: w.end, ev };
+    // Sticky GET READY: once a B-or-better call shows, keep it (and its max price) until the lean flips or
+    // fades below C, so a grade wobbling between B and C in the last seconds doesn't make the panel flicker.
+    const strong = ev.dir !== 0 && ['A+', 'A', 'B'].includes(ev.grade);
+    const L = app.readyLock && app.readyLock.w === w.end ? app.readyLock : null;
+    if (strong) app.readyLock = { w: w.end, ev };
+    else if (L && (ev.dir !== L.ev.dir || !['A+', 'A', 'B', 'C'].includes(ev.grade))) app.readyLock = null;
+    else if (L) app.readyLock = { w: w.end, ev: { ...ev, grade: L.ev.grade, held: true } };
     const side = ev.dir > 0 ? 'UP' : ev.dir < 0 ? 'DOWN' : 'FLAT';
     const hi = ev.grade === 'A+' || ev.grade === 'A';
     el.className = 'preview ' + (ev.dir > 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'up' : ev.dir < 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'down' : 'mute');
@@ -370,7 +468,7 @@
       if (q) { const e = ev.pWinOpen - q.cost; odds = ` · buy ${side} now ${(100 * q.price).toFixed(0)}¢ → edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢`; }
     }
     el.textContent = `Next window in ${Math.ceil(w.remaining)}s: ${side} · grade ${ev.grade} · ~${Math.round(100 * ev.pWinOpen)}%${odds} (provisional)`;
-    if (!feed.isDemo() && !app.peeking && (!nq || now - nq.t > 3000)) {
+    if (!feed.isDemo() && !app.peeking && (!nq || now - nq.t > 2000)) {
       app.peeking = true;
       market.peek(w.end).then(q => { if (q) app.nextQ = { ...q, w: w.end, t: feed.now() }; }).catch(() => {}).finally(() => { app.peeking = false; });
     }
@@ -387,7 +485,7 @@
     try {
       const r = await fetch(`${src}/api/v3/ticker/price?symbol=BTCUSDT`, { cache: 'no-store' });
       const j = await r.json(); const p = +j.price;
-      if (Number.isFinite(p)) { app.livePx = p; renderPrice(); if (mgr.tick(p, feed.now())) { persist(); renderAll(); } }
+      if (Number.isFinite(p)) { app.livePx = p; app.tickAt = Date.now(); renderPrice(); if (mgr.tick(p, feed.now())) { persist(); renderAll(); } }
     } catch (e) { /* next try in 2 s */ }
   }, 2000);
 
@@ -445,6 +543,12 @@
   setMode(app.mode);
   document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tf === app.tf)));
   U.renderHistory(mgr);
+  // Model freshness: what the coefficients were fit on and when. Refit monthly (research/fit_model.py).
+  { const M = E.MODEL, age = Math.floor((Date.now() - Date.parse(M.updated)) / 864e5);
+    $('mFresh').textContent = `Model trained ${M.trained}, tested out of sample ${M.tested}, coefficients updated ${M.updated} (${age} days ago)${age > 35 ? ' · due for a refit' : ''}.`;
+    if (age > 35) $('mFresh').className = 'mfresh amber'; }
+  // Recent finished windows, for the rolling Binance−Chainlink basis.
+  if (location.hash !== '#demo') { market.history(20).catch(() => {}); setInterval(() => market.history(6).catch(() => {}), 5 * 60e3); }
   if (location.hash === '#demo') feed.startDemo('demo requested');
   cycle();
 })();

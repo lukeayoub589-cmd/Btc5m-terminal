@@ -46,6 +46,7 @@
    * confluence score. The biggest single input is the last minute's move: Chainlink's opening print lags
    * the exchanges, so a fresh 1m move tends to carry into the result. (research/fit_model.py) */
   const MODEL = {
+    trained: 'May–Oct 2026', tested: 'Nov 20–Dec 21 2026', updated: '2026-12-21',
     keys: ['htf', 'str', 'ob', 'fvg', 'sweep', 'press', 'mom', 'r1', 'r3', 'r5', 'r15', 'r60', 'tb', 'score'],
     b0: -0.0063,
     w: [-0.05933, -0.02415, -0.00659, -0.00157, 0.06968, -0.15925, 0.05342, 0.14626, -0.0157, -0.04794, 0.00842, -0.01435, 0.03214, 0.03356],
@@ -294,7 +295,9 @@
     const conf = dir === 0 ? 0 : clamp(mEdge / 0.1, 0, 1) * 100;
     const grade = mEdge >= EDGE.Ap ? 'A+' : mEdge >= EDGE.A ? 'A' : mEdge >= EDGE.B ? 'B' : mEdge >= EDGE.C ? 'C' : mEdge >= EDGE.D ? 'D' : 'F';
     const gradeWhy = pOpen == null ? ['not enough closed 1m history for the model'] : [];
-    const pWinOpen = Math.min(PCAP, 0.5 + CALIB * mEdge);
+    // d.calib: live-adapted calibration multiplier (bounded 1.4–2.2 by the app); default is the held-out fit.
+    const calib = Number.isFinite(d.calib) ? clamp(d.calib, 1.4, 2.2) : CALIB;
+    const pWinOpen = Math.min(PCAP, 0.5 + calib * mEdge);
     // Calibrated P(Up): shift the distance model by the grade's out-of-sample win rate (≈ Φ⁻¹ near 50%).
     if (zDist != null) pUp = clamp(I.normCdf(zDist + dir * (pWinOpen - 0.5) * 2.5066), 0.02, 0.98);
 
@@ -310,7 +313,9 @@
     gate('htf_conflict', '15m/1h not opposing', !htfOpposed, `HTF ${f.htf >= 0 ? '+' : ''}${f.htf.toFixed(2)}${htfAligned ? ' (aligned)' : ''}`);
     gate('timing', 'Inside entry window', win.elapsed <= M.entryUntil, `${fmtClock(win.elapsed)} / entries until ${fmtClock(M.entryUntil)}`);
     const dist = windowOpen ? refPrice - windowOpen : 0;
-    const tooClose = windowOpen && win.elapsed > 60 && Math.abs(dist) < Math.max(12, 0.15 * A5) * (win.remaining < 90 ? 1.5 : 1);
+    // Wider when the Binance−Chainlink basis has been unstable (d.basisMad = median abs deviation, $).
+    const closeBand = Math.max(12, 0.15 * A5, 2.5 * (d.basisMad || 0)) * (win.remaining < 90 ? 1.5 : 1);
+    const tooClose = windowOpen && win.elapsed > 60 && Math.abs(dist) < closeBand;
     gate('basis', 'Clear of price to beat', !tooClose, windowOpen ? `${dist >= 0 ? '+' : ''}${fmt(dist)} vs open` : 'open unknown');
     let blocker = null;
     if (dir !== 0) {
@@ -321,6 +326,7 @@
       const gap = z => dir > 0 ? Math.max(0, z.lo - price) : Math.max(0, price - z.hi); // 0 = price inside the zone
       const nearest = zones.sort((a, b) => gap(a) - gap(b))[0];
       if (nearest && gap(nearest) < M.opposeDist * AA) blocker = nearest;
+      var opposing = nearest || null; // nearest opposing zone, drawn on the chart whether or not it blocks
     }
     gate('blocker', 'Room to move', !blocker, blocker ? `opposing zone ${fmt(blocker.lo)}–${fmt(blocker.hi)}` : 'no opposing zone ahead');
     const rng = m5.slice(-12), rh = Math.max(...rng.map(x => x.h)), rl = Math.min(...rng.map(x => x.l));
@@ -344,7 +350,7 @@
       t: now, demo: !!d.demo, mode: modeKey, price, window: { ...win, open: windowOpen, bnOpen, openSrc: ref ? (ref.src || 'chainlink') : 'binance', dist },
       factors: keys.map(k => ({ key: k, label: FACTOR_LABELS[k], value: f[k], vote: M.weights[k] ? vote[k] : 0, weight: M.weights[k], note: notes[k] })),
       score: S, dir, lean: dir > 0 ? 'UP' : dir < 0 ? 'DOWN' : 'FLAT', bias, actionable,
-      grade, gradeWhy, conf: Math.round(conf), pUp, pOpen, pWinOpen, agree, strongOpp, htfAligned, trigger,
+      grade, gradeWhy, conf: Math.round(conf), pUp, pOpen, pWinOpen, mEdge, calib, blocker, opposing: typeof opposing === 'undefined' ? null : opposing, agree, strongOpp, htfAligned, trigger,
       gates, blocked, invalidation: lv.inv, invalidationWhy: lv.invWhy, target: lv.tgt, targetWhy: lv.tgtWhy,
       atr: { m1: A1, m5: A5, m15: A15 }, rsi1: r1, sigSec,
       zones: { ob5, fv5, ob15, fv15, sw5, swings5: { highs: st5.highs.slice(-4), lows: st5.lows.slice(-4) } },
@@ -371,7 +377,7 @@
         // almost never priced like this (85 of 90 cost 55¢+ in the first minute).
         const disagree = edge > 0.15;
         ok = edge >= minEdge && !disagree;
-        ev.edge = { pWin, price: q.price, fee: q.fee, cost: q.cost, edge, src: q.src || 'live', depth: q.depth };
+        ev.edge = { pWin, price: q.price, ask: q.ask ?? q.price, fee: q.fee, cost: q.cost, edge, src: q.src || 'live', depth: q.depth };
         detail = disagree ? `market strongly disagrees (prices this side at ${(100 * q.price).toFixed(0)}¢ vs our ${(100 * pWin).toFixed(0)}%)`
           : `win ${(100 * pWin).toFixed(1)}% vs cost ${(100 * q.cost).toFixed(1)}¢ → ${edge >= 0 ? '+' : '−'}${Math.abs(100 * edge).toFixed(1)}¢${ok ? '' : ` (need +${(100 * minEdge).toFixed(1)}¢)`}`;
       }
@@ -532,6 +538,8 @@
             // Odds at issue: what this side cost on Polymarket (price + taker fee) and the edge we saw.
             pWin: ev.edge ? ev.edge.pWin : null, mktPx: ev.edge ? ev.edge.price : null, fee: ev.edge ? ev.edge.fee : null,
             cost: ev.edge ? ev.edge.cost : null, edge: ev.edge ? ev.edge.edge : null, oddsSrc: ev.edge ? ev.edge.src : null,
+            // Paper trading: best ask when the call fired vs the stake-sized fill (walking the book) + fee.
+            ask: ev.edge ? ev.edge.ask : null, mEdge: ev.mEdge ?? null, calib: ev.calib ?? null,
           };
           st.active = sig;
           st.history.push(sig);
@@ -595,16 +603,19 @@
       // P&L for a fixed dollar stake per call: shares = stake / cost, a win pays $1 per share.
       const priced = done.filter(h => h.cost > 0);
       const pnlPerUsd = priced.reduce((s, h) => s + (h.result === 'win' ? 1 / h.cost - 1 : -1), 0);
+      // Same calls, filled ~600 ms late (the delayed paper column).
+      const lagged = priced.filter(h => h.lagCost > 0 && h.lagCost < 1);
+      const lagPerUsd = lagged.reduce((s, h) => s + (h.result === 'win' ? 1 / h.lagCost - 1 : -1), 0);
       const avgCost = priced.length ? priced.reduce((s, h) => s + h.cost, 0) / priced.length : null;
       const avgEdge = priced.length ? priced.reduce((s, h) => s + (h.edge || 0), 0) / priced.length : null;
       const cmp = done.filter(h => h.bnResult != null && h.outcome != null && h.resSrc !== 'binance');
       const disagree = cmp.filter(h => h.bnResult !== h.outcome).length;
       const src = {}; for (const h of done) src[h.resSrc || 'binance'] = (src[h.resSrc || 'binance'] || 0) + 1;
-      return { n: done.length, w, rate: done.length ? w / done.length : null, by, priced: priced.length, pnlPerUsd, roi: priced.length ? pnlPerUsd / priced.length : null, avgCost, avgEdge, cmp: cmp.length, disagree, src };
+      return { n: done.length, w, rate: done.length ? w / done.length : null, by, priced: priced.length, pnlPerUsd, roi: priced.length ? pnlPerUsd / priced.length : null, lagged: lagged.length, lagPerUsd, avgCost, avgEdge, cmp: cmp.length, disagree, src };
     }
 
     return { state: st, step, tick, resolve, stats, decay };
   }
 
-  root.ENGINE = { MODES, GRADES, evaluate, applyEdge, decay, createManager, windowInfo, fmt, fmtClock };
+  root.ENGINE = { MODEL, MODES, GRADES, evaluate, applyEdge, decay, createManager, windowInfo, fmt, fmtClock };
 })(typeof window !== 'undefined' ? window : globalThis);

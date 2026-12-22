@@ -303,3 +303,12 @@ td.pos { color: var(--up); } td.neg { color: var(--down); }
 .act-btn { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--accent); color: #06101f; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .act-btn:hover { filter: brightness(1.1); }
 @media (max-width: 900px) { .action { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .act-main, .act-btn { grid-column: 1 / -1; } }
+
+/* v3.3: header countdown, feed ages, max-pay colours */
+.hdr-next{font:600 13px var(--mono,monospace);padding:4px 10px;border-radius:8px;border:1px solid currentColor;white-space:nowrap}
+.hdr-next.up{color:var(--up)} .hdr-next.down{color:var(--down)}
+.ages{font-size:11px;margin-left:8px} .ages.amber{color:#f5b544} .ages.down{color:var(--down)}
+#actMax{font-size:44px;line-height:1;transition:color .2s}
+#actMax.ok{color:var(--up)} #actMax.near{color:#f5b544} #actMax.over{color:var(--down)}
+.mfresh{font-size:11px;margin-top:6px}
+@media (max-width:700px){#actMax{font-size:36px}.hdr-next{order:9;width:100%;text-align:center}}

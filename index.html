@@ -24,7 +24,8 @@
     <div>BTC 5m Up/Down<small>Polymarket signal terminal</small></div>
   </div>
   <div class="feed" id="feed"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span></div>
-  <div class="ticker"><span class="px num" id="px" title="Binance BTCUSDT">—</span><span class="chg" id="pxChg"></span><span class="clpx num" id="pxCl"></span></div>
+  <div class="ticker"><span class="px num" id="px" title="Binance BTCUSDT">—</span><span class="chg" id="pxChg"></span><span class="clpx num" id="pxCl"></span><span class="ages num mute" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span></div>
+  <div class="hdr-next" id="hdrNext" hidden></div>
   <button class="refresh" id="refreshBtn" type="button" title="Refresh now" aria-label="Refresh now">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle class="trk" cx="13" cy="13" r="10" fill="none" stroke-width="3"/><circle class="arc" id="refreshArc" cx="13" cy="13" r="10" fill="none" stroke-width="3" stroke-dasharray="62.83" stroke-dashoffset="0" stroke-linecap="round"/></svg>
     <span id="refreshTxt">15s</span>
@@ -148,7 +149,8 @@
       <span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span>
     </h2>
     <div class="stats" id="stats"></div>
-    <div class="scroll"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Mode</th><th>Call</th><th>Grade</th><th>Conf</th><th>Paid</th><th>Edge</th><th>Open</th><th>Invalidation</th><th>Status</th><th>Result</th><th>Settled by</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
+    <div class="mfresh mute" id="mFresh"></div>
+    <div class="scroll"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Mode</th><th>Call</th><th>Grade</th><th>Conf</th><th>Signal</th><th>Paper fill</th><th>+600ms</th><th>Edge</th><th>Open</th><th>Invalidation</th><th>Status</th><th>Result</th><th>Settled by</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <details class="card rules">

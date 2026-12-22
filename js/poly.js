@@ -101,7 +101,9 @@
         if (st.wStart !== ws || !st.market || stalePtb) {
           if (st.wStart !== ws) { st.wStart = ws; st.market = null; st.book = null; }
           const prev = cache.get(ws - W);
-          const [m] = await Promise.all([fetchMarket(ws), prev && (prev.finalPrice || prev.priceToBeat) ? null : fetchMarket(ws - W).then(p => cache.set(ws - W, p)).catch(() => null)]);
+          // On a window switch, use the market already loaded by the pre-open peek, so the panel switches instantly.
+          const cached = !stalePtb && cache.get(ws);
+          const [m] = await Promise.all([cached ? Promise.resolve(cached) : fetchMarket(ws), prev && (prev.finalPrice || prev.priceToBeat) ? null : fetchMarket(ws - W).then(p => cache.set(ws - W, p)).catch(() => null)]);
           st.mt = now;
           if (st.wStart === ws) { st.market = m; cache.set(ws, m); }
           for (const k of cache.keys()) if (k < ws - 4 * 3600e3) cache.delete(k);
@@ -147,7 +149,15 @@
       return { up: mk(bu), dn: mk(bd), slug: m.slug };
     }
 
-    return { state: st, refresh, result, quote, peek, cache };
+    // Load recent finished windows in one request (for the rolling Binance−Chainlink basis).
+    async function history(n = 20) {
+      const w0 = Math.floor(Date.now() / W) * W;
+      const q = Array.from({ length: n }, (_, k) => `&slug=${slugFor(w0 - (k + 1) * W)}`).join('');
+      const evs = await getJSON(`${GAMMA}/events?limit=${n + 5}${q}`, 6000);
+      for (const ev of evs || []) { const m = parseMarket(ev.markets && ev.markets[0], ev); if (m && m.slug) cache.set(+m.slug.split('-').pop() * 1000, m); }
+    }
+
+    return { state: st, refresh, result, quote, peek, history, cache };
   }
 
   /* Simulated market for the demo feed: Up priced from the distance to the open plus noise and a spread. */

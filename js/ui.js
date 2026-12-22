@@ -164,15 +164,18 @@
   function renderHistory(mgr) {
     const H = mgr.state.history.slice().reverse().slice(0, 60);
     const tb = document.querySelector('#histTbl tbody');
-    if (!H.length) { tb.innerHTML = '<tr><td colspan="14" class="mute" style="font-family:var(--sans)">No signals yet. Calls appear here when a B-or-better setup passes every filter.</td></tr>'; }
+    if (!H.length) { tb.innerHTML = '<tr><td colspan="16" class="mute" style="font-family:var(--sans)">No signals yet. Calls appear here when a B-or-better setup passes every filter.</td></tr>'; }
     else tb.innerHTML = H.map(h => {
       const res = h.result === 'win' ? '<span class="res-win">WIN</span>' : h.result === 'loss' ? '<span class="res-loss">LOSS</span>' : h.result === 'n/a' ? '<span class="res-pending">n/a</span>' : '<span class="res-pending">pending</span>';
       const st = h.status === 'live' ? '<span class="amber">live</span>' : h.status === 'invalidated' ? '<span class="down">invalidated</span>' : 'expired';
-      const paid = h.cost ? `${(100 * h.cost).toFixed(1)}¢${h.oddsSrc === 'manual' ? ' m' : ''}` : '—';
+      const c1 = v => v > 0 ? `${(100 * v).toFixed(1)}¢` : '—';
+      const sig = h.ask > 0 ? c1(h.ask) : h.mktPx > 0 ? c1(h.mktPx) : '—';
+      const paid = h.cost ? `${c1(h.cost)}${h.oddsSrc === 'manual' ? ' m' : ''}` : '—';
+      const lag = h.lagCost > 0 ? `${c1(h.lagCost)}${h.cost ? ` <small class="${h.lagCost > h.cost + 1e-9 ? 'down' : 'mute'}">${h.lagCost >= h.cost ? '+' : '−'}${Math.abs(100 * (h.lagCost - h.cost)).toFixed(1)}</small>` : ''}` : '—';
       const edge = h.edge != null ? `${h.edge >= 0 ? '+' : '−'}${Math.abs(100 * h.edge).toFixed(1)}¢` : '—';
       const by = h.resSrc ? `${h.resSrc === 'polymarket' ? 'Polymarket' : h.resSrc === 'chainlink' ? 'Chainlink' : 'Binance'}${h.bnResult != null && h.outcome != null && h.resSrc !== 'binance' && h.bnResult !== h.outcome ? ' ≠ Binance' : ''}` : '—';
       const pnl = h.pnl != null ? `${h.pnl >= 0 ? '+' : '−'}$${Math.abs(h.pnl * stakeOf() / h.cost).toFixed(2)}` : '—';
-      return `<tr class="${h.status === 'live' ? 'live' : ''}"><td>${esc(hhmmss(h.t))}</td><td>${esc(hhmm(h.wStart))}</td><td>${h.mode === 'scalp' ? 'Scalp' : 'Std'}${h.demo ? ' · sim' : ''}</td><td class="${h.dir > 0 ? 'up' : 'down'}">${h.dir > 0 ? 'UP' : 'DOWN'}</td><td>${esc(h.grade)}</td><td>${esc(h.conf)}%</td><td>${esc(paid)}</td><td>${esc(edge)}</td><td>${esc(px(h.open))}</td><td>${esc(px(h.inv))}</td><td>${st}</td><td>${res}</td><td>${esc(by)}</td><td class="${h.pnl == null ? '' : h.pnl >= 0 ? 'pos' : 'neg'}">${esc(pnl)}</td></tr>`;
+      return `<tr class="${h.status === 'live' ? 'live' : ''}"><td>${esc(hhmmss(h.t))}</td><td>${esc(hhmm(h.wStart))}</td><td>${h.mode === 'scalp' ? 'Scalp' : 'Std'}${h.demo ? ' · sim' : ''}</td><td class="${h.dir > 0 ? 'up' : 'down'}">${h.dir > 0 ? 'UP' : 'DOWN'}</td><td>${esc(h.grade)}</td><td>${esc(h.conf)}%</td><td title="best ask when the call fired">${esc(sig)}</td><td title="your stake walked through the book, plus taker fee">${esc(paid)}</td><td title="same order arriving ~600 ms later">${lag}</td><td>${esc(edge)}</td><td>${esc(px(h.open))}</td><td>${esc(px(h.inv))}</td><td>${st}</td><td>${res}</td><td>${esc(by)}</td><td class="${h.pnl == null ? '' : h.pnl >= 0 ? 'pos' : 'neg'}">${esc(pnl)}</td></tr>`;
     }).join('');
     const demo = document.getElementById('feedDot').classList.contains('demo');
     const s = mgr.stats(demo);
@@ -185,6 +188,8 @@
       + `<div class="stat"><span>Hit rate</span><b class="${s.rate == null ? '' : s.avgCost != null ? (s.rate >= s.avgCost ? 'up' : 'down') : s.rate >= 0.5 ? 'up' : 'down'}">${s.rate == null ? '—' : Math.round(s.rate * 100) + '%'}</b><small class="src mute">${esc(be)}</small></div>`
       + `<div class="stat"><span>P&amp;L at $${esc(stake)} a call</span><b class="${!s.priced ? '' : s.pnlPerUsd >= 0 ? 'up' : 'down'}">${esc(pnl)}</b><small class="src mute">${s.priced ? `ROI ${(100 * s.roi).toFixed(1)}% · ${s.priced} priced` : 'after taker fees'}</small></div>`
       + g
+      + (s.lagged ? `<div class="stat"><span>P&amp;L if 600 ms late</span><b class="${s.lagPerUsd >= 0 ? 'up' : 'down'}">${s.lagPerUsd >= 0 ? '+' : '−'}$${Math.abs(s.lagPerUsd * stake).toFixed(2)}</b><small class="src mute">${s.lagged} calls</small></div>` : '')
+      + (root.APP_CALIB ? `<div class="stat"><span>Calibration</span><b>${root.APP_CALIB.k.toFixed(2)}×</b><small class="src mute">${root.APP_CALIB.n < 10 ? `default · ${root.APP_CALIB.n}/10 live calls` : `from ${root.APP_CALIB.n} live calls · bounds 1.4–2.2`}</small></div>` : '')
       + `<div class="stat"><span>Binance disagreed</span><b>${s.cmp ? s.disagree : '—'}</b><small class="src mute">${s.cmp ? `of ${s.cmp} Chainlink-settled` : 'vs settlement feed'}</small></div>`
       + `<div class="stat"><span>Invalidated</span><b>${mgr.state.history.filter(h => h.status === 'invalidated').length}</b></div>`;
   }
@@ -216,9 +221,14 @@
       z.ob = [...ob.bull.map(o => ({ ...o, s: 1 })), ...ob.bear.map(o => ({ ...o, s: -1 }))]; z.fvg = [...fv.bull, ...fv.bear];
     }
     const sameWin = ev.window.start === E.windowInfo(ev.t).start;
-    if (sameWin && ev.window.open) lines.push({ p: ev.window.open, col: '#f5b544', lbl: 'open' });
+    // Price to beat on the chart's (Binance) scale: the Binance 5m open, which equals Polymarket's Chainlink
+    // price to beat plus this window's basis.
+    const toBeat = sameWin ? (ev.window.bnOpen ?? ev.window.open) : null;
+    if (toBeat) lines.push({ p: toBeat, col: '#f5b544', lbl: 'to beat', w: 2 });
     const inv = active && active.status === 'live' ? active.inv : null, tgt = active && active.status === 'live' ? active.tgt : null;
     if (inv) lines.push({ p: inv, col: '#ff5c7a', lbl: 'inv' });
+    else if (sameWin && ev.dir !== 0 && ev.invalidation) lines.push({ p: ev.invalidation, col: 'rgba(255,92,122,.6)', lbl: 'inv?' });
+    const opp = ev.opposing && sameWin ? ev.opposing : null;
     if (tgt) lines.push({ p: tgt, col: '#6ea8ff', lbl: 'tgt' });
     let hi = Math.max(...c.map(x => x.h)), lo = Math.min(...c.map(x => x.l));
     const span0 = hi - lo;
@@ -269,12 +279,22 @@
       g.fillRect(cx - bw / 2, top, bw, bh);
       g.globalAlpha = 1;
     });
+    // nearest opposing zone (the wall the call has to break through)
+    if (opp) {
+      const y1 = Math.max(padT, y(opp.hi)), y2 = Math.min(H - padB, y(opp.lo));
+      if (y2 > y1) {
+        g.fillStyle = 'rgba(255,92,122,.10)'; g.fillRect(0, y1, right, Math.max(2, y2 - y1));
+        g.strokeStyle = 'rgba(255,92,122,.45)'; g.lineWidth = 1; g.strokeRect(0.5, y1 + .5, right - 1, Math.max(2, y2 - y1) - 1);
+        g.fillStyle = 'rgba(255,140,160,.9)'; g.font = '10px JetBrains Mono, monospace'; g.fillText(ev.blocker ? 'opposing zone (blocks)' : 'opposing zone', 6, y1 + 11);
+      }
+    }
     // level lines
     const tags = [];
     for (const L of lines) {
       const yy = y(L.p); if (yy < padT || yy > H - padB) continue;
-      g.setLineDash([5, 4]); g.strokeStyle = L.col; g.lineWidth = 1.2;
+      g.setLineDash(L.w ? [] : [5, 4]); g.strokeStyle = L.col; g.lineWidth = L.w || 1.2;
       g.beginPath(); g.moveTo(0, yy); g.lineTo(right, yy); g.stroke(); g.setLineDash([]);
+      g.fillStyle = L.col; g.font = '10px JetBrains Mono, monospace'; g.fillText(L.lbl, 6, yy - 4);
       tags.push({ y: yy, col: L.col, txt: L.p.toLocaleString('en-US', { maximumFractionDigits: 0 }) });
     }
     // live price tag
