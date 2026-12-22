@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222092556">
-<link rel="stylesheet" href="css/styles.css?v=20261222092556">
+<meta name="build" content="20261222094151">
+<link rel="stylesheet" href="css/styles.css?v=20261222094151">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -164,18 +164,18 @@
   <details class="card rules span-12" id="rules">
     <summary>How the signal is built</summary>
     <div class="rules-body" id="rulesBody">
-      <div><h3>When to buy (tested Dec 22)</h3><ul>
-        <li>The call for the next window shows 40 s before it opens and is recorded as a paper buy in the last 20 s. Whether that pays is <b>unproven</b>.</li>
-        <li>Tested on 1,337 past calls (Nov 20–Dec 22) at real Polymarket trade prices, taker fee 0.05 × p × (1 − p) included, no extra delay:
-          <table><tr><th>Bought</th><th>Typical fill</th><th>Cautious fill*</th></tr>
-          <tr><td>20 s before open</td><td>+7.6%†</td><td>+3.1%†</td></tr>
-          <tr><td>0–15 s after</td><td>+2.1%</td><td>−2.9%</td></tr>
-          <tr><td>15–30 s after</td><td>+0.3%</td><td>−4.0%</td></tr>
-          <tr><td>30–45 s after</td><td>−0.5%</td><td>−4.6%</td></tr></table>
-          <small>*80th-percentile trade price in that slice. Trade records include maker fills, so they are real prices but not pure asks. †Overstated: this row used the call as made at the open, up to 20 s before that call existed.</small></li>
-        <li>So calls after the open are marked "Late, little edge" and pre-open calls "Edge unproven". The live paper record and the separate pre-open test at real asks (under the record) will settle it.</li>
-        <li>The old "+20% before the open" figure is invalid: it used prices from 60 s before the open, before the signal existed.</li>
-        <li>No new calls after 0:45 into a window. The bar on the main card marks that cutoff.</li>
+      <div><h3>Is there an edge? (tested Dec 22)</h3><ul>
+        <li><b>No proven edge after fees.</b> Calls are shown and paper-traded so the live record can keep testing, but don't trade real money on them.</li>
+        <li>Clean test of the before-open entry: the signal recomputed 20 s before each open from 1-second Binance data, exactly as this page does it. 1,089 calls, Nov 20–Dec 22, 59.9% won. Priced at real Polymarket trades on our side between −20 s and the open, taker fee included, no extra delay:
+          <table><tr><th>Price paid</th><th>ROI</th></tr>
+          <tr><td>First trade after the signal</td><td>+2.7% (±5.1)</td></tr>
+          <tr><td>Median trade</td><td>+1.4% (±5.0)</td></tr>
+          <tr><td>Cautious (80th pct)</td><td>−2.3% (±4.8)</td></tr>
+          <tr><td>Median, only if ≤ max price</td><td>−3.6% (±8.8)</td></tr></table>
+          <small>All within about ±5% of zero. Only buying at or under the max price did worse: when the market is cheaper than our number, it's usually right. Last three weeks were negative.</small></li>
+        <li>After the open it is no better: +0.2% at the median trade, −5.0% cautious.</li>
+        <li>Why: the main clue is BTC's last-minute move, and Polymarket traders price it in within seconds. Paying ~59¢ plus the fee for a 60% win leaves nothing.</li>
+        <li>Earlier claims ("+20% before the open", "+7.6%") were wrong: one used prices from before the signal existed, the other used the signal from up to 20 s in the future.</li>
       </ul></div>
       <div><h3>Model and grades</h3><ul>
         <li>P(Up) at the open is a logistic model of the last 1/3/5/15/60-minute Binance returns, 5-minute taker-buy share, the factor readings and the confluence score. Its strongest input is the last minute's move: Chainlink's opening price lags the exchanges.</li>
@@ -217,13 +217,13 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222092556"></script>
-<script src="js/engine.js?v=20261222092556"></script>
-<script src="js/data.js?v=20261222092556"></script>
-<script src="js/preopen.js?v=20261222092556"></script>
-<script src="js/poly.js?v=20261222092556"></script>
-<script src="js/scalp.js?v=20261222092556"></script>
-<script src="js/ui.js?v=20261222092556"></script>
-<script src="js/app.js?v=20261222092556"></script>
+<script src="js/indicators.js?v=20261222094151"></script>
+<script src="js/engine.js?v=20261222094151"></script>
+<script src="js/data.js?v=20261222094151"></script>
+<script src="js/preopen.js?v=20261222094151"></script>
+<script src="js/poly.js?v=20261222094151"></script>
+<script src="js/scalp.js?v=20261222094151"></script>
+<script src="js/ui.js?v=20261222094151"></script>
+<script src="js/app.js?v=20261222094151"></script>
 </body>
 </html>

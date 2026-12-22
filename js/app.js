@@ -383,8 +383,9 @@
   // Tested on 1,337 calls (Nov 20–Dec 22) at real Polymarket trade prices: entries 0–15 s after the open returned
   // +2.1% (median fill) / −2.9% (conservative) after the fee, 15–45 s about −0.5% / −4.6%: little or no edge.
   // Before the open the test showed +7.6% / +3.1%, but it used the call made at the open (up to 20 s of look-ahead),
-  // so the pre-open edge is unproven. The next window's call is shown 40 s before it opens, marked "Edge unproven",
-  // and recorded as a paper entry in the last 20 s so the live record can settle it.
+  // so it was re-tested properly (research/preopen/): signal at −20 s from 1 s data, 1,089 calls, real trades
+  // between −20 s and the open, fee included: +1.4% at the median trade, −2.3% at a cautious one (±5%), i.e. no edge.
+  // Calls are still shown and paper-traded (that is the live test), but labelled "No proven edge · paper only".
   // Separate pre-open paper test (js/preopen.js): the first B-or-better next-window call's real ask, and again 600 ms
   // later, settled by Polymarket's official result. Kept apart from the call record.
   const preopen = window.PREOPEN.create({ peek: w => market.peek(w), result: w => market.result(w), now: () => feed.now(), onChange: renderPreopen });
@@ -434,7 +435,7 @@
         const rec = mgr.issuePre(sig);
         if (rec) {
           persist(); renderRecords();
-          notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window`, `Grade ${sig.grade} · buy before the open at ≤ ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
+          notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window (paper)`, `Grade ${sig.grade} · no proven edge · max ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
           lagFill(rec, () => market.peek(w.end).then(x => x && (sig.dir > 0 ? x.up : x.dn)));
         }
       }
@@ -494,9 +495,9 @@
         C.grid = [];
       } else {
         C.state = live.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = live.dir;
-        C.forTxt = `${winLbl(w.start)} · hold to the result`;
-        C.why = live.late ? `Grade ${live.grade} call made after the open. Tested on real trades, entries after the open had little or no edge.` : `Grade ${live.grade} call bought before the open: hold to the result, settles in ${clock(w.remaining)}.${max != null && pxNow != null && pxNow > max ? ` Not in yet? Don't buy above ${cents(max)}.` : ''}`;
-        C.tags = [`Grade ${live.grade}`, live.late ? 'Late, little edge' : 'Before-open entry', live.late ? null : 'Edge unproven'];
+        C.forTxt = `${winLbl(w.start)} · paper call, settles in ${clock(w.remaining)}`;
+        C.why = `${live.late ? 'Called after the open.' : 'Paper entry made before the open.'} Tested at real Polymarket prices, these calls show no edge after fees. Paper only.`;
+        C.tags = [`Grade ${live.grade}`, live.late ? 'Late' : 'Before open', 'No proven edge', 'Paper only'];
         C.max = max; C.now = pxNow;
       }
       return C;
@@ -516,9 +517,9 @@
         return C;
       }
       C.state = dir > 0 ? 'up' : 'down'; C.word = side; C.dir = dir; C.next = true; C.max = max; C.now = pxNow;
-      C.why = pend ? `Paper entry recorded ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee. Buy at or below the max price.`
-        : w.remaining > BUY_PRE ? `Grade ${lock.grade} for the next window. Buy in the last ${BUY_PRE} s before the open, at or below the max price.` : `Grade ${lock.grade}. Buy now, before the open, at or below the max price.`;
-      C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before-open entry', 'Edge unproven', pend ? null : 'Provisional'];
+      C.why = (pend ? `Paper entry recorded ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee.` : `Next window's call; the paper entry is recorded in the last ${BUY_PRE} s.`)
+        + ' Tested at real Polymarket prices: no edge after fees. Paper only.';
+      C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before open', 'No proven edge', 'Paper only'];
       C.grid = [['Chance to win', `${Math.round(100 * pWin)}%`], ['Opens in', clock(w.remaining)], ['Polymarket price now', cents1(pxNow)]];
       return C;
     }

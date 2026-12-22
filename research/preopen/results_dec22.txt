@@ -1,0 +1,36 @@
+pre-open calls with an official result: 1089 (2026-11-20 to 2026-12-22), hit 59.9%
+  grade A+: n=94 hit 64.9%
+  grade A: n=260 hit 60.0%
+  grade B: n=735 hit 59.2%
+
+== price = first trade at/after the signal; + taker fee 0.05*p(1-p); no extra delay
+  -20..0 s (before open)   all calls:           n=1079 hit  59.8%  avg cost  58.1c  ROI   +2.7% (±5.1)  P&L $ +295.81 at $10/call
+                           only if <= max price: n= 477 hit  55.6%  avg cost  54.4c  ROI   +2.0% (±8.2)  P&L $  +95.03 at $10/call
+  -10..0 s                 all calls:           n=1075 hit  59.8%  avg cost  58.2c  ROI   +2.8% (±5.1)  P&L $ +303.69 at $10/call
+                           only if <= max price: n= 480 hit  55.0%  avg cost  52.8c  ROI   +3.5% (±8.5)  P&L $ +165.77 at $10/call
+  0..15 s (after open)     all calls:           n=1081 hit  59.9%  avg cost  58.3c  ROI   +2.7% (±5.2)  P&L $ +290.64 at $10/call
+                           only if <= max price: n= 483 hit  52.4%  avg cost  50.8c  ROI   +2.9% (±8.9)  P&L $ +140.26 at $10/call
+
+== price = median trade; + taker fee 0.05*p(1-p); no extra delay
+  -20..0 s (before open)   all calls:           n=1079 hit  59.8%  avg cost  58.8c  ROI   +1.4% (±5.0)  P&L $ +155.43 at $10/call
+                           only if <= max price: n= 443 hit  51.5%  avg cost  53.2c  ROI   -3.6% (±8.8)  P&L $ -159.65 at $10/call
+  -10..0 s                 all calls:           n=1075 hit  59.8%  avg cost  58.9c  ROI   +1.5% (±5.1)  P&L $ +163.58 at $10/call
+                           only if <= max price: n= 440 hit  51.1%  avg cost  52.3c  ROI   -2.2% (±9.0)  P&L $  -98.81 at $10/call
+  0..15 s (after open)     all calls:           n=1081 hit  59.9%  avg cost  59.2c  ROI   +0.2% (±5.1)  P&L $  +22.10 at $10/call
+                           only if <= max price: n= 453 hit  49.7%  avg cost  49.4c  ROI   -1.3% (±9.3)  P&L $  -57.12 at $10/call
+
+== price = cautious: 80th pct trade; + taker fee 0.05*p(1-p); no extra delay
+  -20..0 s (before open)   all calls:           n=1079 hit  59.8%  avg cost  61.1c  ROI   -2.3% (±4.8)  P&L $ -248.05 at $10/call
+                           only if <= max price: n= 310 hit  51.0%  avg cost  54.3c  ROI   -6.5% (±10.3)  P&L $ -201.02 at $10/call
+  -10..0 s                 all calls:           n=1075 hit  59.8%  avg cost  60.3c  ROI   -0.8% (±5.0)  P&L $  -85.10 at $10/call
+                           only if <= max price: n= 366 hit  51.1%  avg cost  52.8c  ROI   -3.4% (±9.8)  P&L $ -126.10 at $10/call
+  0..15 s (after open)     all calls:           n=1081 hit  59.9%  avg cost  62.6c  ROI   -5.0% (±4.8)  P&L $ -544.79 at $10/call
+                           only if <= max price: n= 338 hit  47.9%  avg cost  50.7c  ROI   -7.1% (±10.5)  P&L $ -239.74 at $10/call
+
+weekly, median trade -20..0 s, only if <= max price:
+  2026-W47 n=  30 hit  33.3%  avg cost  52.5c  ROI  -37.6% (±31.7)  P&L $ -112.93 at $10/call
+  2026-W48 n= 103 hit  56.3%  avg cost  53.5c  ROI   +5.4% (±18.1)  P&L $  +55.49 at $10/call
+  2026-W49 n= 103 hit  55.3%  avg cost  52.8c  ROI   +5.7% (±18.5)  P&L $  +59.10 at $10/call
+  2026-W50 n= 112 hit  50.0%  avg cost  53.5c  ROI   -8.1% (±17.2)  P&L $  -90.66 at $10/call
+  2026-W51 n=  77 hit  50.6%  avg cost  53.4c  ROI   -6.3% (±20.8)  P&L $  -48.17 at $10/call
+  2026-W52 n=  18 hit  44.4%  avg cost  52.0c  ROI  -12.5% (±45.5)  P&L $  -22.48 at $10/call
