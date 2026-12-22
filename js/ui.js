@@ -30,6 +30,16 @@
     $('pUpBar').style.flexBasis = `${Math.max(u, 12)}%`; $('pUpBar').textContent = `UP ${u}%`;
     $('pDnBar').style.flexBasis = `${Math.max(100 - u, 12)}%`; $('pDnBar').textContent = `${100 - u}% DOWN`;
     $('pUpBar').parentNode.dataset.call = w.callDir > 0 ? 'up' : w.callDir < 0 ? 'down' : '';
+    // Polymarket's own view next to ours. Its traders see the live Chainlink price; we estimate it from Binance.
+    const ml = $('mktLine');
+    if (ml) {
+      if (w.mktUp == null || w.pUp == null) ml.textContent = 'Polymarket: —';
+      else {
+        const m = Math.round(100 * w.mktUp), gap = u - m;
+        ml.textContent = `Polymarket says UP ${m}%${Math.abs(gap) >= 15 ? ` · ${Math.abs(gap)} pts from ours: the market sees the live settlement price and we only estimate it, so lean on the market here` : ''}`;
+        ml.className = 'mkt-line' + (Math.abs(gap) >= 15 ? ' gap' : '');
+      }
+    }
     const d = [];
     if (w.bnPrice != null) d.push(['Binance BTCUSDT', px(w.bnPrice)]);
     if (w.ev && w.ev.window.bnOpen != null) d.push(['Binance open (this window)', px(w.ev.window.bnOpen)]);

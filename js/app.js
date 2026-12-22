@@ -288,7 +288,9 @@
     const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
     const ptb = currentPtb(), cl = clNow();
     const pUp = ev ? ev.pUp : null;
-    U.renderWindow({ ev, now, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
+    const qq = quotes(ev, now);
+    const mktUp = qq && qq.up && qq.dn ? Math.min(0.99, Math.max(0.01, (qq.up.price + (1 - qq.dn.price)) / 2)) : qq && qq.up ? qq.up.price : null;
+    U.renderWindow({ ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
       const k = d.m1.slice(-5), v = k.reduce((s, x) => s + x.v, 0), b = k.reduce((s, x) => s + x.bv, 0);
@@ -480,13 +482,12 @@
       const q = feed.isDemo() ? quotes(ev, now) && quotes(ev, now)[live.dir > 0 ? 'up' : 'dn'] : market.quote(live.dir);
       const pxNow = q ? q.price : null;
       const age = (now - Math.max(live.t, live.wStart)) / 1000, dk = E.decay(age, 'standard');
+      const mktP = pxNow != null ? pxNow : null; // what the market charges for our side ≈ its chance for it
       C.grid = [
-        ['Chance to win now', pWin != null ? `${Math.round(100 * pWin)}%` : '—'],
-        ['Paper fill', live.cost ? `${cents1(live.mktPx)} + ${cents1(live.fee)} fee` : '—'],
-        ['Entered', live.entryRel != null ? (live.entryRel <= 0 ? `${-live.entryRel}s before open` : `${live.entryRel}s after open`) : '—'],
+        ['Entered', `${live.entryRel != null ? (live.entryRel <= 0 ? `${-live.entryRel}s before open` : `${live.entryRel}s after open`) : '—'}${live.cost ? ` · ${cents1(live.mktPx)} + ${cents1(live.fee)} fee` : ''}`],
+        ['Chance now: model / market', `${pWin != null ? Math.round(100 * pWin) + '%' : '—'} / ${mktP != null ? Math.round(100 * mktP) + '%' : '—'}`],
         ['Grade / confidence', `${live.grade} · ${Math.round(live.conf * dk.k)}%`],
         ['Invalidation (BTC, Binance)', U.px(live.inv)],
-        ['Target (BTC, Binance)', U.px(live.tgt)],
       ];
       // Only an in-window (late) call flips to "don't chase"; a call bought before the open stays on screen to hold.
       if (live.late && max != null && pxNow != null && pxNow > max && w.elapsed <= 45) {
@@ -496,9 +497,11 @@
       } else {
         C.state = live.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = live.dir;
         C.forTxt = `${winLbl(w.start)} · paper call, settles in ${clock(w.remaining)}`;
-        C.why = `${live.late ? 'Called after the open.' : 'Paper entry made before the open.'} Tested at real Polymarket prices, these calls show no edge after fees. Paper only.`;
+        // Say plainly when the call no longer matches the live numbers, so the card never contradicts the panel below.
+        const turned = pWin != null && pWin < 0.5;
+        C.why = `${live.late ? 'Called after the open' : 'Called before the open'}${turned ? `; the model now gives ${side} only ${Math.round(100 * pWin)}%` : ''}. Paper only: tested at real prices, no edge after fees.`;
         C.tags = [`Grade ${live.grade}`, live.late ? 'Late' : 'Before open', 'No proven edge', 'Paper only'];
-        C.max = max; C.now = pxNow;
+        if (live.late) { C.max = max; C.now = pxNow; } else { C.max = live.cost; C.maxLbl = 'Paper entry'; C.now = pxNow; }
       }
       return C;
     }
@@ -616,7 +619,7 @@
     $('mMaxLbl').textContent = C.maxLbl || (app.mode === 'scalp' ? 'Max entry' : 'Max price');
     $('mMax').textContent = C.maxLbl ? cents1(C.max) : cents(C.max);
     $('mNow').textContent = C.now != null ? `now ${cents1(C.now)}` : '';
-    $('mMax').className = 'num ' + (C.max == null || C.now == null ? '' : C.now <= C.max - 0.02 ? 'ok' : C.now <= C.max ? 'near' : 'over');
+    $('mMax').className = 'num ' + (C.maxLbl || C.max == null || C.now == null ? '' : C.now <= C.max - 0.02 ? 'ok' : C.now <= C.max ? 'near' : 'over');
     $('mGrid').hidden = !isCall || !C.grid.length;
     $('mGrid').innerHTML = C.grid.map(([k, v]) => `<div><span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b></div>`).join('');
     $('mTimer').textContent = app.mode === 'scalp' && isCall ? `Window closes in ${clock(w.remaining)}` : timerText(w);

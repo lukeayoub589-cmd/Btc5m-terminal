@@ -139,6 +139,12 @@ Month-by-month walk-forward (train on all earlier months, test the next) for mod
 
 **Clean before-open test (Dec 22, `research/preopen/`).** The signal recomputed 20 s before each open from 1-second Binance data, exactly like the page's preview: 1,089 calls, Nov 20–Dec 22, 59.9% won. Priced at real Polymarket trades on our side between −20 s and the open, fee included, no extra delay: **+2.7%** (first trade), **+1.4%** (median trade), **−2.3%** (80th pct), each about ±5%. Only at or under the max price: −3.6% (median). After the open: +0.2% / −5.0%. **No edge after fees, before or after the open.** The page still shows and paper-trades the calls (that is the live test), labelled "No proven edge · Paper only".
 
+**Trying to be more selective didn't help (Dec 22).** Same 1,079 priced calls, split in time: Nov 20–Dec 6 and Dec 6–Dec 22. Each rule was picked on one half and checked on the other (first trade after the signal, taker fee included):
+- Only call when Polymarket already agrees (our side ≥ 55¢): −1.4% in the first half, +8.4% in the second. Not stable.
+- By grade: B was best in the first half (+6.7%) but flat in the second (+0.2%); A+ and A were the reverse.
+- A blend of our number and Polymarket's price, fit on one half: −8.4% (186 calls) and −7.3% (205 calls) on the other half, worse than taking every call (+3.6% and +1.9%).
+No rule beat "all calls" on the half it wasn't fit on, so the model, weights and filters are unchanged. Both halves were already used to set calibration, so even these numbers are not fully clean.
+
 **Basis test.** The Binance−Chainlink gap used for distance is the median of the last 20 windows. Tested on 8,923 windows (Nov 20–Dec 20) against the gap measured at each window's own open, predicting the official result from Binance t seconds in: 60 s 68.3% vs 66.1%, 120 s 76.2% vs 73.2%, 180 s 83.8% vs 81.3%, 240 s 92.2% vs 88.6%. Final-price error: median $13.9 vs $19.1. The median stays. Script: `research/basis_test.py`.
 
 **Is Nov 20–Dec 21 out-of-sample?** Not fully. The coefficients (Dec 21 update) were fit on May–Oct only, but the 1.8× calibration and 70% cap, the factor definitions and filters, the 1-second-data decision and the Dec 22 filter change were all chosen while looking at Nov 20–Dec 21. Treat the numbers above as in-sample for those choices. The clean test is the live paper record from Dec 22 on, labelled "Unproven" until 200 calls.
