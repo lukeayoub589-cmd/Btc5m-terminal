@@ -378,3 +378,8 @@ details.more[open] > summary h2::before { content: '−'; }
 @media (max-width: 420px) { .m-timer { font-size: 14.5px; letter-spacing: -.01em; } }
 .m-pre-link { font-weight: 700; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .m-pre-link[hidden] { display: none; }
+/* Test-result tables in "How it works": stay inside their column (they overflowed into the next one at 3 columns). */
+.rules-body > div { min-width: 0; }
+.rules-body table { width: 100%; table-layout: fixed; font-size: 12px; }
+.rules-body td, .rules-body th { white-space: normal; overflow-wrap: anywhere; padding: 4px 5px; font-family: inherit; vertical-align: top; }
+.rules-body th:first-child, .rules-body td:first-child { width: 38%; }

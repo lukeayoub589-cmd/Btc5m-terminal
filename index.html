@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222124110">
-<link rel="stylesheet" href="css/styles.css?v=20261222124110">
+<meta name="build" content="20261222130024">
+<link rel="stylesheet" href="css/styles.css?v=20261222130024">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -202,6 +202,7 @@
           <tr><td>10–15 s after, cautious price</td><td>2,133</td><td>78.2%</td><td>+0.5% (−1.7 to +2.6)</td></tr></table>
           <small>Ranges are 90%. Prices are real taker buys on that side in the stated seconds (average price of that second, or its highest for "cautious"), with the 0.05 × p(1−p) fee. The hold-out weeks had a lower fee in reality; the test charges today's.</small></li>
         <li>So: a small edge if you buy within a few seconds; at hand-clicking speed it is roughly break-even and not proven. The live record below is the real test (200 calls).</li>
+        <li>Live check (Dec 22, 12:00-12:50 UTC): 266 checks the page made in 10 windows were rebuilt offline exactly the tested way. BTC inputs were identical and 264 of 266 decisions matched. The 2 that differed were early checks where Polymarket's order-book price (what the page reads) and its trade prices (what the test used) were far apart; of the page's 2 calls in that hour, 1 was also a test call. This check found and fixed a timing bug: the page had been using a half-formed last second of BTC data.</li>
         <li>Tried and dropped: resting limit orders (they fill mostly on losing calls: −2.5% to −8.5%); 30–60 s scalps of the Polymarket price (+2.6% at bot speed, about 0% at hand speed); an 8-point rule at any price (more calls, −2.0% at hand speed); a settlement-average fix to the distance input (more accurate, not more profitable).</li>
       </ul></div>
       <div><h3>Before-open call (Dec 22, unproven)</h3><ul>
@@ -209,7 +210,7 @@
         <li>It mostly leans against BTC's recent move. It never calls in the direction of a big last-10-minute move: real Polymarket bets placed that way lost 5-8% after fees.</li>
         <li>Buy before the open, and only while ask + fee is under the model's chance (the max price shown, about 53-54¢).</li>
         <li>Tested once on Sep 20-Oct 17 2026, a period it never saw (trained on Binance history Jan 2025-Jul 2026): 424 calls, 57.1% won, average price 52.9¢, fee 0.05 × p(1−p), buying at the first real trade 12 s or more after the signal: ROI +5.6% (90% range −1.5 to +13.2). Buying within 1 s: +6.1%. Together with the comparison work's own test: 1,866 calls, about +5.1% (±4.1). Not proven: the range still includes a loss.</li>
-        <li>Calls are recorded at the ask and again 600 ms later under their own count of 200, with weekend and weekday kept apart.</li>
+        <li>Calls are recorded at the ask, again 600 ms later and again about 12 s later (hand speed), under their own count of 200, with weekend and weekday kept apart.</li>
       </ul></div>
       <div><h3>Older before-open model (Dec 22, still logged in the background)</h3><ul>
         <li><b>No proven edge after fees.</b> Calls are shown and paper-traded so the live record can keep testing, but don't trade real money on them.</li>
@@ -267,15 +268,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222124110"></script>
-<script src="js/engine.js?v=20261222124110"></script>
-<script src="js/data.js?v=20261222124110"></script>
-<script src="js/preopen.js?v=20261222124110"></script>
-<script src="js/inwin.js?v=20261222124110"></script>
-<script src="js/fade.js?v=20261222124110"></script>
-<script src="js/poly.js?v=20261222124110"></script>
-<script src="js/scalp.js?v=20261222124110"></script>
-<script src="js/ui.js?v=20261222124110"></script>
-<script src="js/app.js?v=20261222124110"></script>
+<script src="js/indicators.js?v=20261222130024"></script>
+<script src="js/engine.js?v=20261222130024"></script>
+<script src="js/data.js?v=20261222130024"></script>
+<script src="js/preopen.js?v=20261222130024"></script>
+<script src="js/inwin.js?v=20261222130024"></script>
+<script src="js/fade.js?v=20261222130024"></script>
+<script src="js/poly.js?v=20261222130024"></script>
+<script src="js/scalp.js?v=20261222130024"></script>
+<script src="js/ui.js?v=20261222130024"></script>
+<script src="js/app.js?v=20261222130024"></script>
 </body>
 </html>
