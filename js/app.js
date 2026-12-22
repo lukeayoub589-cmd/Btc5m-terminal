@@ -335,7 +335,7 @@
       fetchResults(now);
       if (events.includes('issued')) {
         const s = mgr.state.active;
-        U.toast(`${s.dir > 0 ? 'UP' : 'DOWN'} · grade ${s.grade}${s.late ? ' · late, little edge' : ''}${s.cost ? ` · paper fill ${(100 * s.cost).toFixed(1)}¢ incl. fee` : ''}`);
+        U.toast(`${s.dir > 0 ? 'UP' : 'DOWN'} · grade ${s.grade}${s.late ? ' · late' : ''}${s.cost ? ` · entry ${(100 * s.cost).toFixed(1)}¢ incl. fee` : ''}`);
         if (!s.late) notify(`BTC 5m: ${s.dir > 0 ? 'UP' : 'DOWN'}`, `Grade ${s.grade} · fill ${s.cost ? (100 * s.cost).toFixed(1) + '¢' : '—'}`);
         lagFill(s, () => market.refresh(feed.now()).then(() => market.quote(s.dir)));
       } else if (events.includes('invalidated')) U.toast(`Signal invalidated: ${mgr.state.active.endReason}`);
@@ -437,7 +437,7 @@
         const rec = mgr.issuePre(sig);
         if (rec) {
           persist(); renderRecords();
-          notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window (paper)`, `Grade ${sig.grade} · no proven edge · max ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
+          notify(`BTC 5m: ${sig.dir > 0 ? 'UP' : 'DOWN'} next window`, `Grade ${sig.grade} · max ${cents(maxPrice(ev.pWinOpen, feeRate()))} · now ${cents(q.price)}`);
           lagFill(rec, () => market.peek(w.end).then(x => x && (sig.dir > 0 ? x.up : x.dn)));
         }
       }
@@ -467,6 +467,19 @@
     return `Entry closed, next call in ${clock(w.remaining - PRE)}`;
   }
 
+  // The model's lean for the window the card is about, next to Polymarket's price. Not a call: a call also needs
+  // grade B or better, every filter passed and a price worth paying.
+  function leanFor(now, w, ev) {
+    if (w.remaining <= PRE && app.preview && app.preview.w === w.end) {
+      const p = app.preview.ev; if (!p || p.dir === 0 || p.pWinOpen == null) return 'Next window: model has no lean';
+      const nq = app.nextQ && app.nextQ.w === w.end ? (p.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
+      return `Next window: model leans ${p.dir > 0 ? 'UP' : 'DOWN'} ${Math.round(100 * p.pWinOpen)}% · Polymarket charges ${nq ? cents(nq.price) : '—'} · lean, not a call`;
+    }
+    if (!ev || ev.pUp == null) return '';
+    const dir = ev.pUp >= 0.5 ? 1 : -1, p = dir > 0 ? ev.pUp : 1 - ev.pUp;
+    const q = quotes(ev, now), side = q && (dir > 0 ? q.up : q.dn);
+    return `This window: model leans ${dir > 0 ? 'UP' : 'DOWN'} ${Math.round(100 * p)}% · Polymarket charges ${side ? cents(side.price) : '—'} · lean, not a call`;
+  }
   function standardCard(now, w) {
     const r = feeRate();
     const a = mgr.state.active;
@@ -496,12 +509,12 @@
         C.grid = [];
       } else {
         C.state = live.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = live.dir;
-        C.forTxt = `${winLbl(w.start)} · paper call, settles in ${clock(w.remaining)}`;
+        C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
         // Say plainly when the call no longer matches the live numbers, so the card never contradicts the panel below.
         const turned = pWin != null && pWin < 0.5;
-        C.why = `${live.late ? 'Called after the open' : 'Called before the open'}${turned ? `; the model now gives ${side} only ${Math.round(100 * pWin)}%` : ''}. Paper only: tested at real prices, no edge after fees.`;
-        C.tags = [`Grade ${live.grade}`, live.late ? 'Late' : 'Before open', 'No proven edge', 'Paper only'];
-        if (live.late) { C.max = max; C.now = pxNow; } else { C.max = live.cost; C.maxLbl = 'Paper entry'; C.now = pxNow; }
+        C.why = `${live.late ? 'Called after the open' : 'Called before the open'}${turned ? `; the model now gives ${side} only ${Math.round(100 * pWin)}%` : ''}.`;
+        C.tags = [`Grade ${live.grade}`, live.late ? 'Late' : 'Before open'];
+        if (live.late) { C.max = max; C.now = pxNow; } else { C.max = live.cost; C.maxLbl = 'Entry'; C.now = pxNow; }
       }
       return C;
     }
@@ -520,12 +533,12 @@
         return C;
       }
       C.state = dir > 0 ? 'up' : 'down'; C.word = side; C.dir = dir; C.next = true; C.max = max; C.now = pxNow;
-      C.why = (pend ? `Paper entry recorded ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee.` : `Next window's call; the paper entry is recorded in the last ${BUY_PRE} s.`)
-        + ' Tested at real Polymarket prices: no edge after fees. Paper only.';
-      C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before open', 'No proven edge', 'Paper only'];
+      C.why = pend ? `Entry logged ${-pend.entryRel}s before the open at ${cents1(pend.cost)} with fee.` : `Buy at or under ${cents(max)} before the open.`;
+      C.tags = [`Grade ${pend ? pend.grade : lock.grade}`, 'Before open'];
       C.grid = [['Chance to win', `${Math.round(100 * pWin)}%`], ['Opens in', clock(w.remaining)], ['Polymarket price now', cents1(pxNow)]];
       return C;
     }
+    C.lean = leanFor(now, w, ev);
     // WAIT: the one main reason.
     if (w.remaining <= PRE && app.preview && app.preview.w === w.end) {
       const p = app.preview.ev, f = p.blocked && p.blocked.find(g => g.id !== 'timing');
@@ -571,8 +584,8 @@
       C.word = x.state || t.state || 'HOLD';
       C.forTxt = `${side} scalp · ${winLbl(t.wStart)} · exit by ${U.hhmmss(t.plan.exitBy)} (${clock((t.plan.exitBy - now) / 1000)})`;
       const act = { HOLD: 'Hold. Sell at the take-profit, the stop, or the exit time, whichever comes first.', 'TAKE PROFIT': 'Sell now: take-profit reached.', STOP: 'Sell now: stop hit. The stop is locked; never widen it or average down.', 'TIME EXIT': 'Sell now: exit time reached. Never hold a scalp to the result.' }[C.word];
-      C.why = `${act}${t.kind === 'paper' && C.word !== 'HOLD' ? ' (paper trade closed at the actual bid)' : ''}`;
-      C.tags = [t.kind === 'real' ? 'Real trade' : 'Paper trade', 'Unproven, paper only', t.against ? 'Against main model, paper only' : null];
+      C.why = act;
+      C.tags = [t.kind === 'real' ? 'Your trade' : null, t.against ? 'Against main model' : null];
       C.max = x.sell; C.maxLbl = 'Sell now'; C.now = null;
       const fillTxt = t.kind === 'real' ? `${t.entry.shares.toFixed(1)} shares at ${cents1(t.entry.px)} (${t.entry.src === 'wallet' ? 'from wallet' : 'entered by you'})`
         : paper && paper.fill ? fillStatus(paper) : S.isAddr(S.state.wallet) ? 'Not filled' : 'No wallet set: tap I entered';
@@ -613,6 +626,8 @@
     $('mWord').textContent = C.word;
     $('mFor').textContent = C.forTxt;
     $('mWhy').textContent = C.why;
+    $('mLean').textContent = C.lean || '';
+    $('mLean').hidden = !C.lean || C.state !== 'wait';
     $('mTags').innerHTML = C.tags.filter(Boolean).map(t => `<span class="mtag">${U.esc(t)}</span>`).join('');
     const isCall = C.state !== 'wait';
     $('mMaxBox').hidden = !isCall || C.max == null;
@@ -645,7 +660,7 @@
     // Track open trades first (exits, alerts, data loss).
     app.track = S.track(ctx, (t, state) => {
       const side = t.dir > 0 ? 'UP' : 'DOWN';
-      notify(`BTC 5m: ${state} ${side} scalp`, `${t.kind === 'real' ? 'Sell your' : 'Paper'} ${side} shares now · sell price ~${cents1((app.track.find(x => x.trade.id === t.id) || {}).sell)}`, 20000);
+      notify(`BTC 5m: ${state} ${side} scalp`, `Sell ${side} shares now · sell price ~${cents1((app.track.find(x => x.trade.id === t.id) || {}).sell)}`, 20000);
       U.toast(`${state}: ${side} scalp`);
     });
     const lost = app.track.some(x => x.lost);
@@ -658,7 +673,7 @@
         const t = S.issue(lastPlan, ctx.demo);
         if (t) {
           renderRecords();
-          if (app.mode === 'scalp') notify(`BTC 5m: ${t.dir > 0 ? 'UP' : 'DOWN'} scalp (paper)`, `Max entry ${cents(t.plan.maxEntry)} · TP ${cents(t.plan.tp)} · stop ${cents(t.plan.stop)} · exit by ${U.hhmmss(t.plan.exitBy)}`, 20000);
+          if (app.mode === 'scalp') notify(`BTC 5m: ${t.dir > 0 ? 'UP' : 'DOWN'} scalp`, `Max entry ${cents(t.plan.maxEntry)} · TP ${cents(t.plan.tp)} · stop ${cents(t.plan.stop)} · exit by ${U.hhmmss(t.plan.exitBy)}`, 20000);
           if (!ctx.demo) setTimeout(() => { const b = market.sideBook(t.dir); const a = b && P.fillPrice(b.asks, app.stake); if (a) { t.lagEntry = { px: a, fee: P.feePerShare(a, b.fee) }; S.save(); renderRecords(); } }, 600);
         }
       }

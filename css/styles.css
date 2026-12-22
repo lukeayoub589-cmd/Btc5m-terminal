@@ -328,3 +328,37 @@ footer { max-width: 1320px; margin: 0 auto; padding: 0 clamp(12px, 3vw, 28px) 36
 }
 .mkt-line { margin-top: 7px; font-size: 13px; color: var(--mute); line-height: 1.45; }
 .mkt-line.gap { color: var(--warn); }
+
+/* ---------- stripped main view ---------- */
+.m-lean { margin-top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); background: rgba(0, 0, 0, .28); border-radius: 8px; padding: 5px 10px; display: inline-block; }
+.m-lean:empty { display: none; }
+.m-paper { display: none; }
+.ages:not(.bad) { display: none; }
+details.more > summary { list-style: none; cursor: pointer; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary h2 { margin: 0; }
+details.more > summary h2::before { content: '+'; font: 700 16px var(--mono); color: var(--accent); width: 14px; }
+details.more[open] > summary h2::before { content: '−'; }
+.more-body { display: grid; gap: 22px; margin-top: 16px; }
+.more-body .sub { border-top: 1px solid var(--line); padding-top: 16px; }
+.more-body .sub h2 { margin: 0 0 12px; font-size: 12.5px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.more-body .sub h2 .tag, .more-body .sub h2 .hist-actions { text-transform: none; letter-spacing: 0; }
+.more-body .sub h2 .tag { margin-left: 0; }
+.filtcard .gates { max-width: 760px; }
+
+/* ---------- stripped main view ---------- */
+.m-lean { margin-top: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); background: rgba(0, 0, 0, .28); border-radius: 8px; padding: 5px 10px; display: inline-block; }
+.m-lean:empty { display: none; }
+.m-paper { display: none; }
+.ages:not(.bad) { display: none; }
+details.more > summary { list-style: none; cursor: pointer; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary h2 { margin: 0; }
+details.more > summary h2::before { content: '+'; font: 700 16px var(--mono); color: var(--accent); width: 14px; }
+details.more[open] > summary h2::before { content: '−'; }
+.more-body { display: grid; gap: 22px; margin-top: 16px; }
+.more-body .sub { border-top: 1px solid var(--line); padding-top: 16px; }
+.more-body .sub h2 { margin: 0 0 12px; font-size: 12.5px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.more-body .sub h2 .tag, .more-body .sub h2 .hist-actions { text-transform: none; letter-spacing: 0; }
+.more-body .sub h2 .tag { margin-left: 0; }
+.filtcard .gates { max-width: 760px; }
