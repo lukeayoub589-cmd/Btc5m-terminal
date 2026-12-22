@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222223904">
-<link rel="stylesheet" href="css/styles.css?v=20261222223904">
+<meta name="build" content="20261222230521">
+<link rel="stylesheet" href="css/styles.css?v=20261222230521">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -271,12 +271,12 @@
         <li>Info only, not counted: volatility floor and room to move (an opposing zone ahead). Removing them as blockers kept the hit rate (65.5% vs 64.8%) at 3× the calls.</li>
         <li>At most 2 calls per window, 45 s apart; a call is invalidated if BTC trades through its level or the model flips hard.</li>
       </ul></div>
-      <div><h3>Scalp mode (paper only)</h3><ul>
+      <div><h3>Scalp mode (paper only, lost money in tests)</h3><ul>
         <li>What the card says: <b>UP</b> or <b>DOWN</b> = buy that side now, at or under the max entry, then tap I bought. <b>HOLD</b> = you logged a buy; keep it. <b>SELL</b> = sell your shares now. <b>WAIT</b> = nothing to do, including when a call's price has run past the max entry. A paper call never shows HOLD: you hold nothing unless you bought.</li>
         <li>Buys one side at the ask and sells it back at the bid before the window ends. Every call shows max entry, take-profit, stop, exit-by time, net win and net loss per share after both taker fees, spread and expected slippage for your stake, and the break-even win rate.</li>
         <li>Only shares priced 15–85¢, with the take-profit at most 15¢ above the mid and the stop at most 10¢ below it. Only called if net reward ≥ net risk, spread ≤ 3¢, the book can fill your stake and absorb the exit, data is under 5 s old and at least 45 s remain before the exit time.</li>
         <li>The stop is locked. Never widen it, average down or hold a scalp to the result. Paper exits record the actual bid, so a gap through the stop shows the worse fill.</li>
-        <li>No public history of Polymarket order books exists, so scalps couldn't be replay-tested. The page records books in your browser for a future test (export in Settings). Scalps against the main model are labelled and scored separately. If paper scalps with the model lose money after 50 trades, scalp calls switch off.</li>
+        <li><b>Tested Dec 22: loses money.</b> Replayed on real Polymarket trades, Aug 20–Dec 21 2026, with the page's own engine and scalp rules: about 2,000 filled trades, 23–31% won, about −8% per trade after fees at bot speed (fill 1–5 s after the call) and −11% at hand speed (10–15 s), losing in every period tested. The stop sits about 6¢ under the price and the target about 14¢ over it, and the price swings more than 6¢ in seconds, so about 3 in 4 trades hit the stop, usually within 15 s. No order-book history exists, so the replay rebuilds prices from trades (details in the README). Scalps against the main model are labelled and scored separately. If paper scalps with the model lose money after 50 trades, scalp calls switch off.</li>
         <li>Optional: your public wallet address lets the page read your real fills (Polymarket's public feed, cached about 15 s). It is stored only in this browser. Never enter a private key, seed phrase or password.</li>
       </ul></div>
       <div><h3>Data and records</h3><ul>
@@ -290,15 +290,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222223904"></script>
-<script src="js/engine.js?v=20261222223904"></script>
-<script src="js/data.js?v=20261222223904"></script>
-<script src="js/preopen.js?v=20261222223904"></script>
-<script src="js/inwin.js?v=20261222223904"></script>
-<script src="js/fade.js?v=20261222223904"></script>
-<script src="js/poly.js?v=20261222223904"></script>
-<script src="js/scalp.js?v=20261222223904"></script>
-<script src="js/ui.js?v=20261222223904"></script>
-<script src="js/app.js?v=20261222223904"></script>
+<script src="js/indicators.js?v=20261222230521"></script>
+<script src="js/engine.js?v=20261222230521"></script>
+<script src="js/data.js?v=20261222230521"></script>
+<script src="js/preopen.js?v=20261222230521"></script>
+<script src="js/inwin.js?v=20261222230521"></script>
+<script src="js/fade.js?v=20261222230521"></script>
+<script src="js/poly.js?v=20261222230521"></script>
+<script src="js/scalp.js?v=20261222230521"></script>
+<script src="js/ui.js?v=20261222230521"></script>
+<script src="js/app.js?v=20261222230521"></script>
 </body>
 </html>

@@ -160,7 +160,7 @@
     }).join('');
     const box = (label, s) => `<div class="stat"><span>${label}</span><b>${s.n} trade${s.n === 1 ? '' : 's'} · ${s.rate == null ? '—' : Math.round(100 * s.rate) + '% won'}</b><small>avg win ${s.avgWin == null ? '—' : `+${(100 * s.avgWin).toFixed(1)}¢`} · avg loss ${s.avgLoss == null ? '—' : `${(100 * s.avgLoss).toFixed(1)}¢`} /share · P&L ${money(s.pnl)} · worst streak ${s.worst}</small></div>`;
     const dis = S.disabled();
-    $('scalpStats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'Paper calls are logged at the real ask and sold at the real bid, after both taker fees. Void = the page was closed before the exit, so no exit price exists.'}</small></div>`
+    $('scalpStats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'Paper calls are logged at the real ask and sold at the real bid, after both taker fees. Void = the page was closed before the exit, so no exit price exists. Replayed on past Polymarket trades (Aug 20–Dec 21, about 2,000 trades), these rules lost about 8% per trade at bot speed and 11% at hand speed after fees.'}</small></div>`
       + box('Paper, with main model', S.stats('paper', false)) + box('Paper, against main model', S.stats('paper', true)) + box('Real trades', S.stats('real', null));
   }
 

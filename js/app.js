@@ -914,7 +914,7 @@
       const ask = b && b.ask != null ? b.ask : null;
       const canBuy = state === 'HOLD' && ask != null && ask <= pl.maxEntry + 1e-9;
       C.forTxt = `Scalp call ${clock((now - t.t) / 1000)} ago · ${winLbl(t.wStart)}`;
-      C.tags = ['Paper call · unproven', t.against ? 'Against the main model' : null];
+      C.tags = ['Paper call · lost money in past-trade tests', t.against ? 'Against the main model' : null];
       if (canBuy) {
         C.state = t.dir > 0 ? 'up' : 'down'; C.dir = t.dir; C.word = side;
         C.why = `Buy ${side} shares now at or under ${cents(pl.maxEntry)}, then tap I bought. After that, ${levels}.`;
@@ -932,6 +932,7 @@
     }
     const dis = S.disabled();
     if (dis) { C.why = `Scalp calls disabled: the paper record lost ${U.money(dis.pnl)} over ${dis.n} trades after fees.`; return C; }
+    C.tags = ['Scalp rules lost money in past-trade tests'];
     const p = lastPlan;
     C.why = p && p.wait ? `No scalp right now. ${p.wait}.` : 'Scanning 1m setups…';
     const last = S.state.trades.filter(z => z.status !== 'open' && !!z.demo === ctx.demo && now - z.t < 30 * 60e3).pop();
