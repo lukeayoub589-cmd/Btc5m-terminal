@@ -140,6 +140,7 @@ header.bar {
 .call[data-state="wait"] .m-word { font-size: clamp(44px, 6.4vw, 72px); }
 .call[data-state="up"] .m-word::after { content: '↑'; margin-left: .06em; }
 .call[data-state="down"] .m-word::after { content: '↓'; margin-left: .06em; }
+.call[data-word="HOLD"] .m-word::after, .call[data-word="SELL"] .m-word::after { content: none; }
 .m-max { justify-self: start; display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
 .m-max span { font-size: 14px; color: var(--mute); }
 .m-max b { font: 600 clamp(30px, 3.6vw, 40px)/1 var(--sans); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -418,7 +419,11 @@ footer { max-width: calc(var(--wrap) + 2 * var(--gut)); margin: 0 auto; padding:
   #inwTbl th:nth-child(6), #inwTbl td:not([colspan]):nth-child(6),
   #fadeTbl th:nth-child(1), #fadeTbl td:not([colspan]):nth-child(1),
   #fadeTbl th:nth-child(5), #fadeTbl td:not([colspan]):nth-child(5),
-  #fadeTbl th:nth-child(6), #fadeTbl td:not([colspan]):nth-child(6) { display: none; }
-  #inwTbl th, #inwTbl td, #fadeTbl th, #fadeTbl td { padding: 9px 2px; font-size: 12px; letter-spacing: -0.2px; }
+  #fadeTbl th:nth-child(6), #fadeTbl td:not([colspan]):nth-child(6),
+  #scalpTbl th:nth-child(5), #scalpTbl td:not([colspan]):nth-child(5),
+  #scalpTbl th:nth-child(6), #scalpTbl td:not([colspan]):nth-child(6),
+  #scalpTbl th:nth-child(7), #scalpTbl td:not([colspan]):nth-child(7),
+  #scalpTbl th:nth-child(10), #scalpTbl td:not([colspan]):nth-child(10) { display: none; }
+  #inwTbl th, #inwTbl td, #fadeTbl th, #fadeTbl td, #scalpTbl th, #scalpTbl td { padding: 9px 2px; font-size: 12px; letter-spacing: -0.2px; }
   #record.sec { padding-left: 12px; padding-right: 12px; }
 }

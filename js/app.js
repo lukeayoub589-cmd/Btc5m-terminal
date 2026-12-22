@@ -863,6 +863,8 @@
     const ask = Math.round((mid + 0.01) * 100) / 100, bid = Math.round((mid - 0.01) * 100) / 100;
     return { ask, bid, asks: lv(ask, 1), bids: lv(bid, -1), fee: P.DEFAULT_FEE, t: Date.now(), slug: null, token: 'sim' };
   }
+  // Scalp card. Words: UP/DOWN = buy now (at or under the max entry); HOLD = you logged a buy, keep it;
+  // SELL = sell your shares now; WAIT = nothing to do. A paper call never shows HOLD: you hold nothing until you buy.
   function scalpCard(now, w) {
     const ctx = scalpCtx(now);
     const C = { state: 'wait', word: 'WAIT', forTxt: winLbl(w.start), why: '', tags: [], max: null, now: null, grid: [], link: market.state.market && market.state.market.slug, dir: 0, buttons: {} };
@@ -872,36 +874,71 @@
     const t = real || paper;
     if (t) {
       const x = tr.find(z => z.trade.id === t.id) || {};
-      const side = t.dir > 0 ? 'UP' : 'DOWN';
-      C.state = t.dir > 0 ? 'up' : 'down'; C.dir = t.dir;
-      C.word = x.state || t.state || 'HOLD';
-      C.forTxt = `${side} scalp · ${winLbl(t.wStart)} · exit by ${U.hhmmss(t.plan.exitBy)} (${clock((t.plan.exitBy - now) / 1000)})`;
-      const act = { HOLD: 'Hold. Sell at the take-profit, the stop, or the exit time, whichever comes first.', 'TAKE PROFIT': 'Sell now: take-profit reached.', STOP: 'Sell now: stop hit. The stop is locked; never widen it or average down.', 'TIME EXIT': 'Sell now: exit time reached. Never hold a scalp to the result.' }[C.word];
-      C.why = act;
-      C.tags = [t.kind === 'real' ? 'Your trade' : null, t.against ? 'Against main model' : null];
-      C.max = x.sell; C.maxLbl = 'Sell now'; C.now = null;
-      const fillTxt = t.kind === 'real' ? `${t.entry.shares.toFixed(1)} shares at ${cents1(t.entry.px)} (${t.entry.src === 'wallet' ? 'from wallet' : 'entered by you'})`
-        : paper && paper.fill ? fillStatus(paper) : S.isAddr(S.state.wallet) ? 'Not filled' : 'No wallet set: tap I entered';
-      const pl = t.plan;
-      C.grid = [
-        ['Sell price now (your size)', cents1(x.sell)],
-        ['Net P&L now', x.net == null ? '—' : `${U.money(x.net)} (${x.net >= 0 ? '+' : '−'}${Math.abs(100 * x.net / Math.max(1e-9, t.sharesLeft)).toFixed(1)}¢/share)`],
-        ['Take profit (sell at bid)', cents(pl.tp)], ['Stop (locked)', cents(pl.stop)], ['Max entry', cents(pl.maxEntry)],
+      const side = t.dir > 0 ? 'UP' : 'DOWN', pl = t.plan;
+      const left = (pl.exitBy - now) / 1000;
+      const levels = `sell when the sell price reaches ${cents(pl.tp)} (take profit) or drops to ${cents(pl.stop)} (stop), or at ${U.hhmmss(pl.exitBy)} at the latest`;
+      const state = x.state || t.state || 'HOLD';
+      const exitTxt = { 'TAKE PROFIT': 'take profit reached', STOP: 'stop hit', 'TIME EXIT': 'time is up' }[state];
+      C.ring = { p: (now - t.t) / Math.max(1, pl.exitBy - t.t), left, lbl: 'to sell by' };
+      const levelGrid = [
+        ['Take profit: sell at', cents(pl.tp)], ['Stop: sell at (locked)', cents(pl.stop)], ['Sell by', `${U.hhmmss(pl.exitBy)} (${clock(left)})`],
         ['Net win / net loss per share', `+${(100 * pl.netWin).toFixed(1)}¢ / −${(100 * pl.netLoss).toFixed(1)}¢`],
-        ['Break-even win rate', `${Math.round(100 * pl.be)}%`],
-        ['Entry (ask + fee)', `${cents1(t.entry.px)} + ${cents1(t.entry.fee)}`], ['Shares left', `${t.sharesLeft.toFixed(1)} of ${t.entry.shares.toFixed(1)}`],
-        ['BTC invalidation (Binance)', U.px(pl.invBtc)], ['Your order', fillTxt],
+        ['Break-even win rate', `${Math.round(100 * pl.be)}%`], ['BTC stop level (Binance)', U.px(pl.invBtc)],
       ];
-      C.buttons = { entered: !real, sold: !!real };
-      app.lastCallForReal = t.kind === 'paper' ? t : app.lastCallForReal;
+      if (real) {
+        C.state = t.dir > 0 ? 'up' : 'down'; C.dir = t.dir;
+        C.word = exitTxt ? 'SELL' : 'HOLD';
+        C.forTxt = `Your ${side} scalp · ${winLbl(t.wStart)}`;
+        C.why = exitTxt ? `Sell your ${side} shares now: ${exitTxt}. Then tap I sold.${state === 'STOP' ? ' Never widen the stop or average down.' : ''}`
+          : `You hold ${t.sharesLeft.toFixed(1)} ${side} shares bought at ${cents1(t.entry.px)}. Keep them for now: ${levels}.`;
+        C.tags = ['Your trade', t.against ? 'Against the main model' : null];
+        C.max = x.sell; C.maxLbl = 'Sell price now';
+        C.grid = [
+          ['P&L now, after fees', x.net == null ? '—' : `${U.money(x.net)} (${x.net >= 0 ? '+' : '−'}${Math.abs(100 * x.net / Math.max(1e-9, t.sharesLeft)).toFixed(1)}¢/share)`],
+          ...levelGrid,
+          ['You bought', `${t.entry.shares.toFixed(1)} shares at ${cents1(t.entry.px)} (${t.entry.src === 'wallet' ? 'from wallet' : 'entered by you'})`],
+          ['Shares left', `${t.sharesLeft.toFixed(1)} of ${t.entry.shares.toFixed(1)}`],
+        ];
+        C.buttons = { sold: true };
+        return C;
+      }
+      // A paper call: tell the user to buy only while the price is at or under the max entry.
+      const done = S.state.trades.filter(r => r.kind === 'real' && r.callId === t.id && r.status === 'closed').pop();
+      if (done) {
+        C.forTxt = `Your ${side} scalp · ${winLbl(t.wStart)}`;
+        C.why = `You sold this scalp${done.pnl != null ? `: ${U.money(done.pnl)} after fees` : ''}. Nothing to do. The paper version keeps running to its own exit, then the next scalp can be called.`;
+        C.tags = ['Your trade · closed'];
+        return C;
+      }
+      const b = ctx.sideBook(t.dir, t.wStart);
+      const ask = b && b.ask != null ? b.ask : null;
+      const canBuy = state === 'HOLD' && ask != null && ask <= pl.maxEntry + 1e-9;
+      C.forTxt = `Scalp call ${clock((now - t.t) / 1000)} ago · ${winLbl(t.wStart)}`;
+      C.tags = ['Paper call · unproven', t.against ? 'Against the main model' : null];
+      if (canBuy) {
+        C.state = t.dir > 0 ? 'up' : 'down'; C.dir = t.dir; C.word = side;
+        C.why = `Buy ${side} shares now at or under ${cents(pl.maxEntry)}, then tap I bought. After that, ${levels}.`;
+        C.max = pl.maxEntry; C.now = ask; C.maxName = 'Buy at or under';
+      } else {
+        C.why = (ask == null ? `No ${side} price right now, so don't buy this scalp.` : `Too late to buy this scalp: ${side} costs ${cents(ask)}, above the ${cents(pl.maxEntry)} max. Don't chase.`)
+          + ` If you already bought, ${levels}. Tap I bought so the page tracks it.`;
+        C.lean = `Paper scalp still tracked: ${side} from ${cents1(t.entry.px)}, sell price now ${cents1(x.sell)}.`;
+      }
+      C.grid = [['Buy price now (ask)', cents1(ask)], ['Max entry', cents(pl.maxEntry)], ...levelGrid,
+        ['Your order', S.isAddr(S.state.wallet) ? fillStatus(paper) : 'Tap I bought after you buy']];
+      C.buttons = { entered: true };
+      app.lastCallForReal = paper;
       return C;
     }
     const dis = S.disabled();
     if (dis) { C.why = `Scalp calls disabled: the paper record lost ${U.money(dis.pnl)} over ${dis.n} trades after fees.`; return C; }
     const p = lastPlan;
-    C.why = p && p.wait ? `${p.wait}.` : 'Scanning 1m setups…';
+    C.why = p && p.wait ? `No scalp right now. ${p.wait}.` : 'Scanning 1m setups…';
+    const last = S.state.trades.filter(z => z.status !== 'open' && !!z.demo === ctx.demo && now - z.t < 30 * 60e3).pop();
+    if (last) C.lean = `Last scalp: ${last.dir > 0 ? 'UP' : 'DOWN'} at ${U.hhmm(last.t)} · ${last.kind === 'real' ? 'yours' : 'paper'} · ${scalpEnd(last)}${last.pnl != null ? ` · ${U.money(last.pnl)} after fees` : ''}`;
     return C;
   }
+  const scalpEnd = t => t.status === 'void' ? 'void (page closed before the exit)' : (t.endReason || t.state || '').replace(/\s*\(.*\)/, '');
   function fillStatus(paper) {
     const f = paper.fill; if (!f) return '—';
     const of = paper.plan.shares;
@@ -915,7 +952,7 @@
     const C = app.mode === 'scalp' ? scalpCard(now, w) : standardCard(now, w);
     app.callDir = C.next ? 0 : C.dir; // colour the current window's panel only for a call on the current window
     const card = $('mainCard');
-    card.dataset.state = C.state;
+    card.dataset.state = C.state; card.dataset.word = C.word;
     $('mWord').textContent = C.word;
     $('mFor').textContent = C.forTxt;
     $('mWhy').textContent = C.why;
@@ -924,7 +961,7 @@
     $('mTags').innerHTML = C.tags.filter(Boolean).map(t => `<span class="mtag">${U.esc(t)}</span>`).join('');
     const isCall = C.state !== 'wait';
     $('mMaxBox').hidden = !isCall || C.max == null;
-    $('mMaxLbl').textContent = C.maxLbl || (app.mode === 'scalp' ? 'Max entry' : 'Max price');
+    $('mMaxLbl').textContent = C.maxName || C.maxLbl || (app.mode === 'scalp' ? 'Max entry' : 'Max price');
     $('mMax').textContent = C.maxLbl ? cents1(C.max) : cents(C.max);
     $('mNow').textContent = C.now != null ? `now ${cents1(C.now)}` : '';
     $('mMax').className = 'num ' + (C.maxLbl || C.max == null || C.now == null ? '' : C.now <= C.max - 0.02 ? 'ok' : C.now <= C.max ? 'near' : 'over');
@@ -932,11 +969,15 @@
     $('mGrid').innerHTML = C.grid.map(([k, v]) => `<div><span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b></div>`).join('');
     $('mTimer').textContent = app.mode === 'scalp' && isCall ? `Window closes in ${clock(w.remaining)}` : timerText(w);
     $('mFill').style.width = `${(w.elapsed / 300) * 100}%`;
-    // Countdown ring on the call card (display only): share of the window gone, and the time left.
-    card.style.setProperty('--p', Math.min(1, Math.max(0, w.elapsed / 300)).toFixed(4));
-    if ($('mRingT')) $('mRingT').textContent = clock(w.remaining);
-    $('mCut').style.left = `${((app.mode === 'standard' ? 10 : 45) / 300) * 100}%`;
-    $('mBarL').textContent = app.mode === 'standard' ? '▲ checks every 10 s, 0:10 to 4:40' : '▲ 0:45 entry cutoff';
+    // Countdown ring on the call card (display only): share of the window gone and the time left,
+    // or, during a scalp, the share of the hold gone and the time left to sell.
+    const R = C.ring || { p: w.elapsed / 300, left: w.remaining, lbl: 'left in window' };
+    card.style.setProperty('--p', Math.min(1, Math.max(0, R.p)).toFixed(4));
+    $('mRingT').textContent = clock(R.left); $('mRingL').textContent = R.lbl;
+    // Scalp: a new scalp needs 45 s before its exit, and exits are at least 30 s before the close, so none after 3:45.
+    $('mCut').style.left = `${((app.mode === 'standard' ? 10 : 225) / 300) * 100}%`;
+    $('mBarL').textContent = app.mode === 'standard' ? '▲ checks every 10 s, 0:10 to 4:40' : 'the line at 3:45 = last new scalp';
+    $('mBarL').style.marginLeft = app.mode === 'standard' ? '' : '0';
     $('mPaper').textContent = U.paperLine(app.mode, mgr, S, feed.isDemo());
     $('actBtn').href = C.link ? `https://polymarket.com/event/${C.link}` : 'https://polymarket.com/crypto/5M';
     $('iEntered').hidden = !(C.buttons && C.buttons.entered);
@@ -956,9 +997,13 @@
     const ctx = scalpCtx(now);
     // Track open trades first (exits, alerts, data loss).
     app.track = S.track(ctx, (t, state) => {
-      const side = t.dir > 0 ? 'UP' : 'DOWN';
-      notify(`BTC 5m: ${state} ${side} scalp`, `Sell ${side} shares now · sell price ~${cents1((app.track.find(x => x.trade.id === t.id) || {}).sell)}`, 20000);
-      U.toast(`${state}: ${side} scalp`);
+      const side = t.dir > 0 ? 'UP' : 'DOWN', why = { 'TAKE PROFIT': 'take profit reached', STOP: 'stop hit', 'TIME EXIT': 'time is up' }[state] || state.toLowerCase();
+      const realOpen = S.openTrades().some(r => r.kind === 'real' && !!r.demo === !!t.demo);
+      // Paper scalps log silently in Standard mode; a paper exit is not announced when your own trade is tracked.
+      if (t.kind === 'paper' && (realOpen || app.mode !== 'scalp')) return;
+      const sell = cents1((app.track.find(x => x.trade.id === t.id) || {}).sell);
+      if (t.kind === 'real') { notify(`BTC 5m: SELL your ${side} scalp`, `${why[0].toUpperCase() + why.slice(1)} · sell price ~${sell}`, 20000); U.toast(`Sell your ${side} shares now: ${why}`); }
+      else { notify(`BTC 5m: scalp ${why}`, `If you bought ${side}: sell now · sell price ~${sell}`, 20000); U.toast(`Scalp ${why}: if you bought ${side}, sell now`); }
     });
     const lost = app.track.some(x => x.lost);
     $('lostBanner').classList.toggle('show', lost);
@@ -970,7 +1015,7 @@
         const t = S.issue(lastPlan, ctx.demo);
         if (t) {
           renderRecords();
-          if (app.mode === 'scalp') notify(`BTC 5m: ${t.dir > 0 ? 'UP' : 'DOWN'} scalp`, `Max entry ${cents(t.plan.maxEntry)} · TP ${cents(t.plan.tp)} · stop ${cents(t.plan.stop)} · exit by ${U.hhmmss(t.plan.exitBy)}`, 20000);
+          if (app.mode === 'scalp') notify(`BTC 5m: scalp, buy ${t.dir > 0 ? 'UP' : 'DOWN'}`, `Buy at or under ${cents(t.plan.maxEntry)}. Sell at ${cents(t.plan.tp)}, or ${cents(t.plan.stop)} if it drops, by ${U.hhmmss(t.plan.exitBy)}. Paper call, unproven.`, 20000);
           if (!ctx.demo) setTimeout(() => { const b = market.sideBook(t.dir); const a = b && P.fillPrice(b.asks, app.stake); if (a) { t.lagEntry = { px: a, fee: P.feePerShare(a, b.fee) }; S.save(); renderRecords(); } }, 600);
         }
       }
@@ -1005,7 +1050,7 @@
   let formMode = null;
   function openForm(kind) {
     formMode = kind; $('realForm').hidden = false;
-    $('realFormLbl').textContent = kind === 'entered' ? 'Your entry' : 'Your sale';
+    $('realFormLbl').textContent = kind === 'entered' ? 'What you bought' : 'What you sold';
     $('realPx').value = ''; $('realSh').value = '';
     $('realPx').focus();
   }
@@ -1110,23 +1155,19 @@
   let armed = 0;
   $('clearHist').addEventListener('click', e => {
     if (Date.now() - armed > 3000) { armed = Date.now(); e.target.textContent = 'Tap again to clear'; setTimeout(() => { e.target.textContent = 'Clear'; }, 3000); return; }
-    if (app.mode === 'scalp') { S.state.trades = S.state.trades.filter(t => t.status === 'open'); S.save(); }
-    else mgr.state.history = mgr.state.active && mgr.state.active.status === 'live' ? [mgr.state.active] : [];
+    // Clears the older model's table only. The scalp record has no clear button (saved history is kept).
+    mgr.state.history = mgr.state.active && mgr.state.active.status === 'live' ? [mgr.state.active] : [];
     e.target.textContent = 'Clear'; armed = 0; persist(); renderRecords();
   });
-  $('copyCsv').addEventListener('click', async () => {
-    let rows;
-    if (app.mode === 'scalp') {
-      rows = [['time', 'type', 'side', 'against_model', 'entry', 'entry_fee', 'lag_entry', 'shares', 'tp', 'stop', 'exit_by', 'exit_avg', 'exit_reason', 'pnl', 'pnl_per_share']]
-        .concat(S.state.trades.map(t => { const sh = t.exits.reduce((s, x) => s + x.shares, 0); return [new Date(t.t).toISOString(), t.kind, t.dir > 0 ? 'UP' : 'DOWN', !!t.against, t.entry.px.toFixed(4), t.entry.fee.toFixed(5), t.lagEntry ? t.lagEntry.px.toFixed(4) : '', t.entry.shares.toFixed(2), t.plan.tp, t.plan.stop, new Date(t.plan.exitBy).toISOString(), sh ? (t.exits.reduce((s, x) => s + x.px * x.shares, 0) / sh).toFixed(4) : '', t.endReason || '', t.pnl != null ? t.pnl.toFixed(4) : '', t.pnlPerShare != null ? t.pnlPerShare.toFixed(4) : '']; }));
-    } else {
-      rows = [['time', 'window', 'entry_vs_open_s', 'call', 'grade', 'ask', 'fill', 'fee', 'cost', 'lag_cost', 'p_win', 'edge', 'status', 'polymarket_result', 'settled_by', 'result', 'pnl_per_share']]
-        .concat(mgr.state.history.map(h => [new Date(h.t).toISOString(), new Date(h.wStart).toISOString(), h.entryRel ?? h.elapsed ?? '', h.dir > 0 ? 'UP' : 'DOWN', h.grade, h.ask ?? '', h.mktPx ?? '', h.fee != null ? h.fee.toFixed(5) : '', h.cost != null ? h.cost.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '',
-          h.pWin != null ? h.pWin.toFixed(4) : '', h.edge != null ? h.edge.toFixed(4) : '', h.status, h.outcome == null ? '' : h.outcome > 0 ? 'Up' : 'Down', h.resSrc || '', h.result || 'pending', h.pnl != null ? h.pnl.toFixed(4) : '']));
-    }
+  const copyRows = async rows => {
     const csv = rows.map(r => r.join(',')).join('\n');
     try { await navigator.clipboard.writeText(csv); U.toast('Record copied as CSV'); } catch (err) { U.toast('Clipboard blocked by the browser'); }
-  });
+  };
+  $('scalpCsv').addEventListener('click', () => copyRows([['time', 'type', 'side', 'against_model', 'entry', 'entry_fee', 'lag_entry', 'shares', 'tp', 'stop', 'exit_by', 'exit_avg', 'exit_reason', 'pnl', 'pnl_per_share']]
+    .concat(S.state.trades.map(t => { const sh = t.exits.reduce((s, x) => s + x.shares, 0); return [new Date(t.t).toISOString(), t.kind, t.dir > 0 ? 'UP' : 'DOWN', !!t.against, t.entry.px.toFixed(4), t.entry.fee.toFixed(5), t.lagEntry ? t.lagEntry.px.toFixed(4) : '', t.entry.shares.toFixed(2), t.plan.tp, t.plan.stop, new Date(t.plan.exitBy).toISOString(), sh ? (t.exits.reduce((s, x) => s + x.px * x.shares, 0) / sh).toFixed(4) : '', t.endReason || '', t.pnl != null ? t.pnl.toFixed(4) : '', t.pnlPerShare != null ? t.pnlPerShare.toFixed(4) : '']; }))));
+  $('copyCsv').addEventListener('click', () => copyRows([['time', 'window', 'entry_vs_open_s', 'call', 'grade', 'ask', 'fill', 'fee', 'cost', 'lag_cost', 'p_win', 'edge', 'status', 'polymarket_result', 'settled_by', 'result', 'pnl_per_share']]
+    .concat(mgr.state.history.map(h => [new Date(h.t).toISOString(), new Date(h.wStart).toISOString(), h.entryRel ?? h.elapsed ?? '', h.dir > 0 ? 'UP' : 'DOWN', h.grade, h.ask ?? '', h.mktPx ?? '', h.fee != null ? h.fee.toFixed(5) : '', h.cost != null ? h.cost.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '',
+      h.pWin != null ? h.pWin.toFixed(4) : '', h.edge != null ? h.edge.toFixed(4) : '', h.status, h.outcome == null ? '' : h.outcome > 0 ? 'Up' : 'Down', h.resSrc || '', h.result || 'pending', h.pnl != null ? h.pnl.toFixed(4) : '']))));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cycle(true); });
   const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
 

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222222235">
-<link rel="stylesheet" href="css/styles.css?v=20261222222235">
+<meta name="build" content="20261222223904">
+<link rel="stylesheet" href="css/styles.css?v=20261222223904">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -64,13 +64,13 @@
       </div>
       <div class="m-actions">
         <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket <span aria-hidden="true">→</span></a>
-        <button class="btn" type="button" id="iEntered" hidden>I entered</button>
+        <button class="btn" type="button" id="iEntered" hidden>I bought</button>
         <button class="btn" type="button" id="iSold" hidden>I sold</button>
         <div class="m-paper" id="mPaper">Paper: —</div>
       </div>
     </div>
     <div class="call-side">
-      <div class="ring" aria-hidden="true"><div class="ring-in"><b class="num" id="mRingT">—</b><small>left in window</small></div></div>
+      <div class="ring" aria-hidden="true"><div class="ring-in"><b class="num" id="mRingT">—</b><small id="mRingL">left in window</small></div></div>
       <div class="m-clock">
         <div class="m-timer num" id="mTimer">—</div>
         <div class="m-bar"><i id="mFill"></i><b id="mCut" title="First check"></b></div>
@@ -154,6 +154,11 @@
   <section class="sec" id="record" aria-label="Track record">
     <div class="sec-h"><h2>Track record</h2><span class="h-note">Paper calls logged in this browser at real Polymarket prices. Unproven until 200 settle.</span></div>
     <div class="rec-grid">
+      <div class="rec" id="scalpRec" hidden>
+        <div class="rec-h"><h3>Scalp calls</h3><span class="tag">Unproven</span><span class="hist-actions"><button class="btn" type="button" id="scalpCsv">Copy CSV</button></span></div>
+        <div class="stats" id="scalpStats"></div>
+        <div class="scroll" id="scalpHist"><table id="scalpTbl"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th>Entry</th><th>+600ms</th><th>TP</th><th>Stop</th><th>Exit</th><th>Why exit</th><th>Net / share</th><th>Net P&amp;L</th></tr></thead><tbody></tbody></table></div>
+      </div>
       <div class="rec">
         <div class="rec-h"><h3>Calls in the window</h3><span class="tag">Unproven</span><span class="hist-actions"><button class="btn" type="button" id="inwCsv">Copy CSV</button></span></div>
         <div class="mfresh" id="inwStats"></div>
@@ -167,14 +172,13 @@
       </div>
     </div>
     <details class="fold" id="moreDetails">
-      <summary>Older model and scalp records <span class="tag">still logged, not shown on the card</span></summary>
+      <summary>Older model records <span class="tag">still logged, not shown on the card</span></summary>
       <div class="fold-body">
         <div class="rec-h"><h3>Older before-open model</h3><span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span></div>
         <div class="stats" id="stats"></div>
     <div class="mfresh" id="mFresh"></div>
     <div class="mfresh pre-line"><span id="preTxt"></span> <button class="btn" type="button" id="preCsv">Copy pre-open test CSV</button></div>
     <div class="scroll" id="stdHist"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Entry vs open</th><th>Call</th><th>Grade</th><th title="best ask when the call fired">Ask</th><th title="your stake walked through the book">Fill</th><th>Fee</th><th title="same order ~600 ms later">+600ms</th><th>Edge</th><th>Status</th><th>Polymarket result</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
-    <div class="scroll" id="scalpHist" hidden><table id="scalpTbl"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th>Entry</th><th>+600ms</th><th>TP</th><th>Stop</th><th>Exit</th><th>Why exit</th><th>Net / share</th><th>Net P&amp;L</th></tr></thead><tbody></tbody></table></div>
       </div>
     </details>
   </section>
@@ -268,6 +272,7 @@
         <li>At most 2 calls per window, 45 s apart; a call is invalidated if BTC trades through its level or the model flips hard.</li>
       </ul></div>
       <div><h3>Scalp mode (paper only)</h3><ul>
+        <li>What the card says: <b>UP</b> or <b>DOWN</b> = buy that side now, at or under the max entry, then tap I bought. <b>HOLD</b> = you logged a buy; keep it. <b>SELL</b> = sell your shares now. <b>WAIT</b> = nothing to do, including when a call's price has run past the max entry. A paper call never shows HOLD: you hold nothing unless you bought.</li>
         <li>Buys one side at the ask and sells it back at the bid before the window ends. Every call shows max entry, take-profit, stop, exit-by time, net win and net loss per share after both taker fees, spread and expected slippage for your stake, and the break-even win rate.</li>
         <li>Only shares priced 15–85¢, with the take-profit at most 15¢ above the mid and the stop at most 10¢ below it. Only called if net reward ≥ net risk, spread ≤ 3¢, the book can fill your stake and absorb the exit, data is under 5 s old and at least 45 s remain before the exit time.</li>
         <li>The stop is locked. Never widen it, average down or hold a scalp to the result. Paper exits record the actual bid, so a gap through the stop shows the worse fill.</li>
@@ -285,15 +290,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222222235"></script>
-<script src="js/engine.js?v=20261222222235"></script>
-<script src="js/data.js?v=20261222222235"></script>
-<script src="js/preopen.js?v=20261222222235"></script>
-<script src="js/inwin.js?v=20261222222235"></script>
-<script src="js/fade.js?v=20261222222235"></script>
-<script src="js/poly.js?v=20261222222235"></script>
-<script src="js/scalp.js?v=20261222222235"></script>
-<script src="js/ui.js?v=20261222222235"></script>
-<script src="js/app.js?v=20261222222235"></script>
+<script src="js/indicators.js?v=20261222223904"></script>
+<script src="js/engine.js?v=20261222223904"></script>
+<script src="js/data.js?v=20261222223904"></script>
+<script src="js/preopen.js?v=20261222223904"></script>
+<script src="js/inwin.js?v=20261222223904"></script>
+<script src="js/fade.js?v=20261222223904"></script>
+<script src="js/poly.js?v=20261222223904"></script>
+<script src="js/scalp.js?v=20261222223904"></script>
+<script src="js/ui.js?v=20261222223904"></script>
+<script src="js/app.js?v=20261222223904"></script>
 </body>
 </html>

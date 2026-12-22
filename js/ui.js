@@ -118,8 +118,9 @@
 
   function renderHistory(mgr, mode, S) {
     const demo = document.getElementById('feedDot').classList.contains('demo');
-    $('stdHist').hidden = mode === 'scalp'; $('scalpHist').hidden = mode !== 'scalp';
-    if (mode === 'scalp') return renderScalpRecord(S);
+    // The scalp record shows in Scalp mode, at the top of Track record; the older model's table is always in its fold.
+    $('scalpRec').hidden = mode !== 'scalp';
+    renderScalpRecord(S);
     const H = mgr.state.history.filter(h => (h.mode || 'standard') === 'standard').slice().reverse().slice(0, 80);
     const tb = document.querySelector('#histTbl tbody');
     if (!H.length) tb.innerHTML = '<tr><td colspan="13" class="empty-row">No calls yet. A call is recorded when a B-or-better setup passes every filter and beats the price.</td></tr>';
@@ -150,15 +151,16 @@
   function renderScalpRecord(S) {
     const T = S.state.trades.slice().reverse().slice(0, 80);
     const tb = document.querySelector('#scalpTbl tbody');
-    if (!T.length) tb.innerHTML = '<tr><td colspan="11" class="empty-row">No scalp trades yet. Scalp calls are paper only until they have a tested record.</td></tr>';
+    if (!T.length) tb.innerHTML = '<tr><td colspan="11" class="empty-row">No scalp calls yet. Each one is logged here as a paper trade at real Polymarket prices.</td></tr>';
     else tb.innerHTML = T.map(t => {
       const ex = t.exits.length ? t.exits.reduce((s, x) => s + x.px * x.shares, 0) / t.exits.reduce((s, x) => s + x.shares, 0) : null;
       const lag = t.lagEntry ? c1(t.lagEntry.px) : '—';
-      return `<tr><td>${esc(hhmmss(t.t))}</td><td>${t.kind === 'real' ? 'Real' : 'Paper'}${t.against ? ' · against model' : ''}${t.demo ? ' · sim' : ''}</td><td class="${t.dir > 0 ? 'up' : 'down'}">${t.dir > 0 ? 'UP' : 'DOWN'}</td><td>${c1(t.entry.px)}</td><td>${lag}</td><td>${c1(t.plan.tp)}</td><td>${c1(t.plan.stop)}</td><td>${ex == null ? (t.status === 'open' ? 'open' : '—') : c1(ex)}</td><td>${esc(t.endReason || t.state || '')}</td><td>${t.pnlPerShare != null ? `${t.pnlPerShare >= 0 ? '+' : '−'}${Math.abs(100 * t.pnlPerShare).toFixed(1)}¢` : '—'}</td><td>${t.pnl != null ? money(t.pnl) : '—'}</td></tr>`;
+      const why = t.status === 'void' ? 'void' : t.status === 'open' ? 'open' : (t.endReason || '').replace(/\s*\(.*\)/, '');
+      return `<tr><td>${esc(hhmmss(t.t))}</td><td>${t.kind === 'real' ? 'Yours' : 'Paper'}${t.against ? ' · against' : ''}${t.demo ? ' · sim' : ''}</td><td class="${t.dir > 0 ? 'up' : 'down'}">${t.dir > 0 ? 'UP' : 'DOWN'}</td><td>${c1(t.entry.px)}</td><td>${lag}</td><td>${c1(t.plan.tp)}</td><td>${c1(t.plan.stop)}</td><td>${ex == null ? '—' : c1(ex)}</td><td>${esc(why)}</td><td>${t.pnlPerShare != null ? `${t.pnlPerShare >= 0 ? '+' : '−'}${Math.abs(100 * t.pnlPerShare).toFixed(1)}¢` : '—'}</td><td>${t.pnl != null ? money(t.pnl) : '—'}</td></tr>`;
     }).join('');
-    const box = (label, s) => `<div class="stat"><span>${label}</span><b>${s.n} trades · ${s.rate == null ? '—' : Math.round(100 * s.rate) + '% won'}</b><small>avg win ${s.avgWin == null ? '—' : `+${(100 * s.avgWin).toFixed(1)}¢`} · avg loss ${s.avgLoss == null ? '—' : `${(100 * s.avgLoss).toFixed(1)}¢`} /share · P&L ${money(s.pnl)} · worst streak ${s.worst}</small></div>`;
+    const box = (label, s) => `<div class="stat"><span>${label}</span><b>${s.n} trade${s.n === 1 ? '' : 's'} · ${s.rate == null ? '—' : Math.round(100 * s.rate) + '% won'}</b><small>avg win ${s.avgWin == null ? '—' : `+${(100 * s.avgWin).toFixed(1)}¢`} · avg loss ${s.avgLoss == null ? '—' : `${(100 * s.avgLoss).toFixed(1)}¢`} /share · P&L ${money(s.pnl)} · worst streak ${s.worst}</small></div>`;
     const dis = S.disabled();
-    $('stats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'No historical order books exist to replay, so scalps are paper only. Order books are being recorded in this browser for a future test.'}</small></div>`
+    $('scalpStats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'Paper calls are logged at the real ask and sold at the real bid, after both taker fees. Void = the page was closed before the exit, so no exit price exists.'}</small></div>`
       + box('Paper, with main model', S.stats('paper', false)) + box('Paper, against main model', S.stats('paper', true)) + box('Real trades', S.stats('real', null));
   }
 
