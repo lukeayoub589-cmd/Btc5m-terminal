@@ -34,6 +34,16 @@ js/app.js           15s loop, mode toggle, persistence
 - **Chainlink:** Polymarket settles on Chainlink BTC/USD. Its public live Chainlink stream (`ws-live-data`) was retired in late 2026 and the replacement (PolyBolt) needs CLOB API keys, which must not go in a web page. So the terminal uses the Chainlink numbers Polymarket publishes: `priceToBeat` for the open (or the previous window's `finalPrice`, which is the same number), `finalPrice` for the close, and the official Up/Down result. Polymarket publishes these about 5–15 minutes after the window. While a window is live, distance is measured as Binance's move since its own open, which equals the Chainlink move as long as the Binance−Chainlink basis (median +$58) stays put.
 - **Settlement order:** official Polymarket result → Chainlink open/final price → Binance 5m candle (only after 30 minutes with nothing from Polymarket). Binance's verdict is stored alongside, and the page counts how often it disagreed.
 
+## Action panel (top of the page)
+
+One answer for right now, updated twice a second:
+- **BUY UP / BUY DOWN** while a call is live, with **"Pay up to"**: the highest price where the calibrated win chance still beats price + taker fee by your minimum edge (solves p + r·p(1−p) = P(win) − min edge). If the market has already moved past it, it switches to **TOO LATE** so you don't chase.
+- **GET READY: UP/DOWN** in the last 20 s before a window opens when the provisional call is B or better, with the next market's live price, so you can buy before the jump.
+- **WAIT** otherwise, with the reason and when to look next.
+- **Open on Polymarket** goes straight to the right market (the next one during GET READY).
+- **Buy/sell pressure**: taker buy vs sell share over the last 5 minutes and the order-book imbalance near the price. This is context. The model already uses it, and it *fades* it: heavy buying at this horizon slightly favours DOWN.
+- Near-settled sides (under 5¢ or over 95¢) never show an edge or pass the odds gate.
+
 ## Live log, P&L and alerts
 
 - Every call records the side's price, fee, all-in cost, P(win) and edge at the moment it fired. Once settled, P&L is `stake / cost − stake` for a win and `−stake` for a loss (stake set in the settings, default $10). The stats strip shows hit rate vs break-even, P&L and ROI, hit rate by grade, and how many Chainlink-settled calls Binance would have scored differently. Copy CSV exports all of it.

@@ -277,6 +277,68 @@
     }
   }, 1000);
   setInterval(drawChart, 2000);
+
+  // ---------------------------------------------------------------- action panel (what to do right now)
+  // Highest price worth paying: p + fee(p) = win chance − min edge, with fee = r·p·(1−p).
+  function maxPrice(pWin, r) {
+    const T = pWin - app.minEdge / 100;
+    if (T <= 0) return null;
+    if (!(r > 0)) return Math.min(0.99, T);
+    const disc = (1 + r) ** 2 - 4 * r * T;
+    return disc < 0 ? null : Math.min(0.99, ((1 + r) - Math.sqrt(disc)) / (2 * r));
+  }
+  const cents = x => x == null ? '—' : `${(100 * x).toFixed(0)}¢`;
+  function renderAction() {
+    const now = feed.now(), w = E.windowInfo(now), card = $('actionCard');
+    const r = market.state.market ? market.state.market.fee.rate : P.DEFAULT_FEE.rate;
+    const link = slug => { $('actBtn').href = slug ? `https://polymarket.com/event/${slug}` : 'https://polymarket.com/crypto/5M'; };
+    let kind = 'wait', verb = 'WAIT', sub = '', max = null, nowTxt = '';
+    const a = mgr.state.active;
+    const live = a && a.status === 'live' && a.wStart === w.start ? a : null;
+    const pv = app.preview && app.preview.w === w.end && w.remaining <= 20 ? app.preview.ev : null;
+    if (live) {
+      const side = live.dir > 0 ? 'UP' : 'DOWN';
+      const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
+      const pWin = ev && ev.pUp != null ? (live.dir > 0 ? ev.pUp : 1 - ev.pUp) : live.pWin;
+      max = pWin != null ? maxPrice(pWin, r) : null;
+      const q = feed.isDemo() ? null : market.quote(live.dir);
+      const px = q ? q.price : live.mktPx;
+      nowTxt = px != null ? `now ${cents(px)}` : '';
+      if (max != null && px != null && px > max) { kind = 'wait'; verb = `${side}: TOO LATE`; sub = `The price ran past what the edge is worth (${cents(px)} vs max ${cents(max)}). Don't chase it. Wait for the next window.`; }
+      else { kind = live.dir > 0 ? 'buy-up' : 'buy-down'; verb = `BUY ${side}`; sub = `Grade ${live.grade} call for the ${new Date(w.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} window. Hold to the result; it settles in ${E.fmtClock(Math.ceil(w.remaining))}. Invalidated if BTC trades through ${U.px(live.inv)}.`; }
+      link(market.state.market && market.state.market.slug);
+    } else if (pv && pv.dir !== 0 && ['A+', 'A', 'B'].includes(pv.grade)) {
+      const side = pv.dir > 0 ? 'UP' : 'DOWN';
+      max = maxPrice(pv.pWinOpen, r);
+      const nq = app.nextQ && app.nextQ.w === w.end ? (pv.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
+      nowTxt = nq ? `now ${cents(nq.price)}` : '';
+      const ok = nq && max != null && nq.price <= max;
+      kind = 'ready'; verb = `GET READY: ${side}`;
+      sub = `Provisional grade ${pv.grade} for the next window, which opens in ${Math.ceil(w.remaining)}s. ${ok ? `${side} is cheap enough right now, so you can buy before the open.` : 'Buy only at or below the max price.'} The price usually jumps within seconds of the open.`;
+      link(app.nextQ && app.nextQ.slug);
+    } else {
+      const toNext = Math.max(0, w.remaining - 20);
+      const why = app.ev && app.ev.window.start === w.start
+        ? (w.elapsed > 45 ? 'Entries for this window are closed.' : app.ev.blocked.length ? `No trade: ${app.ev.blocked.map(g => g.label.toLowerCase()).slice(0, 2).join(', ')}.` : `Grade ${app.ev.grade} is too weak.`)
+        : 'Evaluating…';
+      sub = pv ? `${why} The next window (opens in ${Math.ceil(w.remaining)}s) looks weak: ${pv.dir === 0 ? 'no lean' : `${pv.dir > 0 ? 'UP' : 'DOWN'} grade ${pv.grade}`}. Likely no trade.`
+        : `${why} Next look in ${E.fmtClock(Math.ceil(toNext))}: the call for the next window shows here 20 seconds before it opens.`;
+      link(market.state.market && market.state.market.slug);
+    }
+    card.dataset.kind = kind;
+    $('actVerb').textContent = verb; $('actSub').textContent = sub;
+    $('actMaxLbl').textContent = max != null ? 'Pay up to' : 'Max price';
+    $('actMax').textContent = cents(max); $('actNow').textContent = nowTxt;
+    // Pressure: taker buy share over the last 5 minutes (incl. the forming minute) and book imbalance.
+    const d = app.data;
+    if (d && d.m1 && d.m1.length > 5) {
+      const k = d.m1.slice(-5), v = k.reduce((s, x) => s + x.v, 0), b = k.reduce((s, x) => s + x.bv, 0);
+      const buy = v > 0 ? b / v : 0.5;
+      $('pBuy').style.width = `${(100 * buy).toFixed(0)}%`;
+      $('pTxt').textContent = `Buyers ${(100 * buy).toFixed(0)}% · sellers ${(100 - 100 * buy).toFixed(0)}%${d.book && Number.isFinite(d.book.imbalance) ? ` · book ${d.book.imbalance >= 0 ? '+' : '−'}${Math.abs(100 * d.book.imbalance).toFixed(0)}%` : ''}${d.estimatedFlow ? ' (est.)' : ''}`;
+    }
+  }
+  setInterval(renderAction, 500);
   // Fast clock: the countdown and refresh ring tick 4× a second so they never trail the real time by up
   // to a second (a plain 1 s timer drifts and gets throttled on phones).
   setInterval(() => {
@@ -297,6 +359,7 @@
     lc.closed = true; lc.c = px; lc.h = Math.max(lc.h, px); lc.l = Math.min(lc.l, px);
     let ev; try { ev = E.evaluate({ ...d, m1, price: px, ref: null }, app.mode, w.end); } catch (e) { el.hidden = true; return; }
     el.hidden = false;
+    app.preview = { w: w.end, ev };
     const side = ev.dir > 0 ? 'UP' : ev.dir < 0 ? 'DOWN' : 'FLAT';
     const hi = ev.grade === 'A+' || ev.grade === 'A';
     el.className = 'preview ' + (ev.dir > 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'up' : ev.dir < 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'down' : 'mute');

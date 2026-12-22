@@ -283,3 +283,23 @@ td.pos { color: var(--up); } td.neg { color: var(--down); }
 .preview.down { border-color: rgba(255, 92, 122, .5); background: var(--down-bg); }
 .ticker { flex-wrap: wrap; justify-content: flex-end; }
 .clpx { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--mute); }
+
+/* ---------- action panel ---------- */
+.action { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1fr) auto; gap: 16px; align-items: center; border-width: 2px; }
+.action[data-kind="buy-up"] { border-color: rgba(34, 211, 160, .7); background: linear-gradient(90deg, rgba(34, 211, 160, .14), var(--panel) 60%); }
+.action[data-kind="buy-down"] { border-color: rgba(255, 92, 122, .7); background: linear-gradient(90deg, rgba(255, 92, 122, .14), var(--panel) 60%); }
+.action[data-kind="ready"] { border-color: rgba(245, 181, 68, .7); background: linear-gradient(90deg, rgba(245, 181, 68, .12), var(--panel) 60%); animation: readyPulse 1.2s ease-in-out infinite; }
+@keyframes readyPulse { 50% { box-shadow: 0 0 0 4px rgba(245, 181, 68, .18); } }
+.act-verb { font: 800 clamp(26px, 5vw, 40px)/1.05 var(--sans); letter-spacing: -.02em; color: var(--mute); }
+.action[data-kind="buy-up"] .act-verb { color: var(--up); }
+.action[data-kind="buy-down"] .act-verb { color: var(--down); }
+.action[data-kind="ready"] .act-verb { color: var(--amber); }
+.act-sub { font-size: 14px; color: var(--ink); margin-top: 6px; line-height: 1.45; }
+.act-px span, .act-press span { display: block; font-size: 12px; color: var(--mute); }
+.act-px b { font: 800 30px var(--mono); }
+.act-px small, .act-press small { display: block; font-size: 12px; color: var(--mute); }
+.pbar { height: 12px; border-radius: 6px; background: var(--down-bg); border: 1px solid rgba(255, 92, 122, .35); overflow: hidden; margin: 6px 0 4px; }
+.pbar i { display: block; height: 100%; background: var(--up); opacity: .8; transition: width .6s; }
+.act-btn { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--accent); color: #06101f; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.act-btn:hover { filter: brightness(1.1); }
+@media (max-width: 900px) { .action { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .act-main, .act-btn { grid-column: 1 / -1; } }

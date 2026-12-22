@@ -363,6 +363,7 @@
     ev.edge = null;
     if (pWin != null) {
       if (!q) { ok = false; detail = 'no Polymarket odds: enter the UP price manually'; }
+      else if (q.price < 0.05 || q.price > 0.95) { ok = false; detail = `side priced ${(100 * q.price).toFixed(1)}¢: market has all but settled`; }
       else {
         const edge = pWin - q.cost;
         ok = edge >= minEdge;

@@ -42,6 +42,19 @@
 <div class="banner err" id="errBanner"><span id="errTxt"></span></div>
 
 <main>
+  <section class="card action span-12" id="actionCard" data-kind="wait" aria-live="polite">
+    <div class="act-main">
+      <div class="act-verb" id="actVerb">WAIT</div>
+      <div class="act-sub" id="actSub">Loading live data…</div>
+    </div>
+    <div class="act-px"><span id="actMaxLbl">Pay up to</span><b class="num" id="actMax">—</b><small class="num" id="actNow"></small></div>
+    <div class="act-press" title="Taker buy vs sell volume over the last 5 minutes, plus the order book near the price">
+      <span>Buy / sell pressure</span>
+      <div class="pbar"><i id="pBuy" style="width:50%"></i></div>
+      <small class="num" id="pTxt">—</small>
+    </div>
+    <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
+  </section>
   <section class="card signal span-7" id="signalCard" data-bias="NEUTRAL" aria-live="polite">
     <div class="ring" id="ring" data-phase="none">
       <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52" fill="none" stroke-width="9"/><circle class="val" id="ringVal" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.73" stroke-dashoffset="326.73"/></svg>

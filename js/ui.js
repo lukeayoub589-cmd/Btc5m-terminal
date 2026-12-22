@@ -115,9 +115,12 @@
       box.classList.remove('best');
       if (!quote) { $(`pm${side}Ask`).textContent = '—'; $(`pm${side}Edge`).textContent = status.kind === 'err' ? 'no odds' : '—'; $(`pm${side}Edge`).className = 'num'; continue; }
       $(`pm${side}Ask`).textContent = `${(100 * quote.price).toFixed(1)}¢`;
-      const e = pUp == null ? null : (dir > 0 ? pUp : 1 - pUp) - quote.cost;
+      // Near-settled prices (under 5¢ / over 95¢): the market already knows the Chainlink result better
+      // than a Binance-based model, so no edge is claimed.
+      const settled = quote.price < 0.05 || quote.price > 0.95;
+      const e = pUp == null || settled ? null : (dir > 0 ? pUp : 1 - pUp) - quote.cost;
       const el = $(`pm${side}Edge`);
-      el.textContent = `+${(100 * quote.fee).toFixed(2)}¢ fee · ${e == null ? 'edge —' : `edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢`}`;
+      el.textContent = `+${(100 * quote.fee).toFixed(2)}¢ fee · ${settled ? 'settling' : e == null ? 'edge —' : `edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢`}`;
       el.className = 'num ' + (e != null && e >= minEdge ? 'pos' : 'neg');
       if (e != null && e >= minEdge && (!best || e > best.e)) best = { box, e };
     }
