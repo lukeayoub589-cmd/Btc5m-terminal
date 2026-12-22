@@ -1,0 +1,346 @@
+/* App controller: 15-second evaluation loop aligned to the clock, live ticks, mode toggle,
+ * persistence, demo fallback, and wiring between DATA, ENGINE and UI. */
+(function () {
+  'use strict';
+  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY;
+  const $ = id => document.getElementById(id);
+  const REFRESH = 15000;
+  const KEY = 'btc5m.terminal.v1';
+
+  const store = {
+    load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
+    save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* storage unavailable */ } },
+  };
+  const saved = store.load();
+  const app = {
+    mode: saved.mode === 'scalp' ? 'scalp' : 'standard',
+    tf: ['m1', 'm5', 'm15'].includes(saved.tf) ? saved.tf : 'm5',
+    data: null, ev: null, nextAt: 0, busy: false, demoCycles: 0, livePx: null, dayOpen: null, lastErr: null,
+    minEdge: Number.isFinite(+saved.minEdge) ? +saved.minEdge : 1, stake: +saved.stake > 0 ? +saved.stake : 10, alerts: !!saved.alerts,
+  };
+  $('minEdge').value = app.minEdge; $('stake').value = app.stake;
+  const mgr = E.createManager({ history: saved.history || [], active: saved.active && saved.active.status === 'live' ? saved.active : null });
+  // Simulated signals are never saved, so they can't pollute live stats after a reload.
+  const persist = () => { const a = mgr.state.active; store.save({ mode: app.mode, tf: app.tf, history: mgr.state.history.filter(h => !h.demo), active: a && !a.demo ? a : null, mktUp: $('mktUp').value, minEdge: app.minEdge, stake: app.stake, alerts: app.alerts }); };
+  if (saved.mktUp) $('mktUp').value = saved.mktUp;
+
+  const feed = D.createFeed({
+    onTick(p, t) {
+      app.livePx = p;
+      renderPrice();
+      if (mgr.tick(p, t)) { U.toast(`Signal invalidated: price through ${U.px(mgr.state.active.inv)}`, 'down'); persist(); renderAll(); }
+    },
+    onStatus(s) {
+      const dot = $('feedDot'), txt = $('feedTxt');
+      if (s.kind === 'live') { dot.className = 'dot live'; txt.textContent = `${s.source} · live`; $('errBanner').classList.remove('show'); }
+      else if (s.kind === 'demo') { dot.className = 'dot demo'; txt.textContent = 'Simulated feed'; $('demoBanner').classList.add('show'); $('errBanner').classList.remove('show'); }
+      else { dot.className = 'dot err'; txt.textContent = 'Feed error, retrying'; }
+    },
+  });
+
+  // ---------------------------------------------------------------- Polymarket odds + Chainlink settlement price
+  const market = P.createMarket({ stake: () => app.stake, onUpdate: () => renderMarket() });
+
+  // Chainlink numbers come from Polymarket itself: the window's priceToBeat, or the previous window's finalPrice.
+  function refOpen(wStart) {
+    const m = market.cache.get(wStart), pv = market.cache.get(wStart - 300000);
+    if (m && m.priceToBeat) return m.priceToBeat;
+    if (pv && pv.finalPrice) return pv.finalPrice;
+    return null;
+  }
+  // Live Chainlink isn't public any more, so the settlement price is estimated as Binance minus the
+  // Binance−Chainlink basis measured at this window's open.
+  function buildRef(d, now) {
+    if (feed.isDemo()) return null;
+    const w = E.windowInfo(now).start, o = refOpen(w);
+    const c5 = d.m5.find(x => x.t === w);
+    if (!o || !c5) return null;
+    app.basis = c5.o - o;
+    return { open: o, price: d.price - app.basis, src: 'chainlink' };
+  }
+  const settleRef = {
+    official: w => { const m = market.cache.get(w); return m && m.winner ? m.winner : null; },
+    chainlink: w => {
+      const o = refOpen(w), m = market.cache.get(w), nx = market.cache.get(w + 300000);
+      const close = (m && m.finalPrice) || (nx && nx.priceToBeat) || null;
+      return o && close ? { open: o, close } : null;
+    },
+  };
+
+  // Quotes for both sides. Live order book first, then the manual UP price, then (simulator only) a synthetic book.
+  function quotes(ev, now) {
+    if (feed.isDemo()) {
+      if (!ev || ev.pUp == null) return null;
+      const fair = 0.5 + (ev.pUp - 0.5) * 0.5; // the simulated market only half-prices our signal
+      return { up: { ...P.simQuote(fair, 1, now), src: 'sim' }, dn: { ...P.simQuote(fair, -1, now), src: 'sim' } };
+    }
+    const st = market.state;
+    if (st.ok && now - st.t < 20000) {
+      const up = market.quote(1), dn = market.quote(-1);
+      if (up || dn) return { up: up && { ...up, src: 'live' }, dn: dn && { ...dn, src: 'live' } };
+    }
+    const v = parseFloat($('mktUp').value);
+    if (Number.isFinite(v) && v > 0 && v < 100) {
+      const mk = p => ({ price: p, fee: P.feePerShare(p), cost: p + P.feePerShare(p), src: 'manual' });
+      return { up: mk(v / 100), dn: mk(1 - v / 100) };
+    }
+    return null;
+  }
+  function evaluate(d, now) {
+    const ev = E.evaluate(d, app.mode, now);
+    const q = quotes(ev, now);
+    E.applyEdge(ev, q ? (ev.dir > 0 ? q.up : q.dn) : null, app.minEdge / 100);
+    return ev;
+  }
+  function renderMarket() {
+    const now = feed.now();
+    const ev = app.ev && app.ev.window.start === E.windowInfo(now).start ? app.ev : null;
+    const q = quotes(ev, now);
+    const st = market.state;
+    let status;
+    if (feed.isDemo()) status = { kind: 'warn', text: 'simulated odds' };
+    else if (st.ok && now - st.t < 20000) status = { kind: 'live', text: `live · ${Math.max(0, Math.round((now - st.t) / 1000))}s` };
+    else if (q) status = { kind: 'warn', text: 'manual price' };
+    else if (st.err) status = { kind: 'err', text: 'odds unavailable' };
+    else status = { kind: 'warn', text: 'connecting…' };
+    U.renderMarket(ev ? ev.pUp : null, q, status, app.minEdge / 100, st.market && st.market.slug);
+    const m = st.market;
+    const parts = [];
+    if (ev && ev.window.openSrc === 'chainlink' && app.basis != null) parts.push(`Chainlink open from Polymarket · Binance ${app.basis >= 0 ? '+' : '−'}$${Math.abs(app.basis).toFixed(1)} vs Chainlink`);
+    else if (!feed.isDemo()) parts.push('Chainlink open not published yet: using Binance open');
+    if (m) parts.push(`fee ${m.fee.rate}×(p(1−p))${m.fee.exponent !== 1 ? '^' + m.fee.exponent : ''}${m.fee.source === 'default' ? ' (default)' : ''}`);
+    if (st.err && !feed.isDemo()) parts.push(`odds error: ${st.err}`);
+    $('pmFoot').textContent = parts.join(' · ') || 'Prices are what a taker pays for your stake, plus the taker fee. Edge = calibrated win chance − cost.';
+  }
+
+  // Ask Polymarket for official results of finished windows (once a minute per window, up to 3 hours back).
+  const lastAsk = new Map();
+  function fetchResults(now) {
+    if (feed.isDemo()) return;
+    const want = new Set(mgr.state.history.filter(h => !h.demo && h.resSrc !== 'polymarket' && h.result !== 'n/a' && now > h.wStart + 315000 && now < h.wStart + 3 * 3600e3).map(h => h.wStart));
+    for (const w of want) {
+      if (now - (lastAsk.get(w) || 0) < 60000) continue;
+      lastAsk.set(w, now);
+      market.result(w).then(() => {
+        if (mgr.resolve(app.data && app.data.m5, feed.now(), settleRef)) { persist(); U.renderHistory(mgr); }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- alerts (A/A+ calls in the first 45 s)
+  let actx = null;
+  function beep(dir) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const notes = dir > 0 ? [660, 880, 1100] : [1100, 880, 660];
+      notes.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.14;
+        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+        o.start(t); o.stop(t + 0.14);
+      });
+    } catch (e) { /* audio blocked */ }
+  }
+  function fireAlert(s) {
+    if (!app.alerts || !(s.grade === 'A+' || s.grade === 'A') || s.elapsed > 45) return;
+    const side = s.dir > 0 ? 'UP' : 'DOWN';
+    beep(s.dir);
+    try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+    const body = `Grade ${s.grade} · ${s.conf}% · ${s.cost ? `pay ${(100 * s.cost).toFixed(1)}¢, edge +${(100 * s.edge).toFixed(1)}¢` : 'no odds'} · ${Math.max(0, 45 - s.elapsed)}s of entry window left${s.demo ? ' (simulated)' : ''}`;
+    try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(`BTC 5m: ${side}`, { body, tag: 'btc5m', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; setTimeout(() => n.close(), 45000); } } catch (e) {}
+    const t0 = document.title; document.title = `● ${side} ${s.grade}`; setTimeout(() => { document.title = t0; }, 45000);
+  }
+  function renderAlertBtn() { $('alertBtn').setAttribute('aria-pressed', String(app.alerts)); $('alertTxt').textContent = app.alerts ? 'Alerts on' : 'Alerts off'; }
+  $('alertBtn').addEventListener('click', async () => {
+    app.alerts = !app.alerts; renderAlertBtn(); persist();
+    if (!app.alerts) return;
+    beep(1); // also unlocks audio on this user gesture
+    if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+    const np = 'Notification' in window ? Notification.permission : 'unsupported';
+    U.toast(np === 'granted' ? 'Alerts on: sound + browser notification for A/A+ calls in the first 45s' : 'Alerts on: sound only (browser notifications are blocked)');
+  });
+  renderAlertBtn();
+
+  // ---------------------------------------------------------------- render helpers
+  let prevPx = null;
+  function renderPrice() {
+    const p = app.livePx ?? (app.data && app.data.price);
+    if (p == null) return;
+    const el = $('px');
+    el.textContent = p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (prevPx != null && p !== prevPx) el.style.color = p > prevPx ? 'var(--up)' : 'var(--down)';
+    prevPx = p;
+    clearTimeout(renderPrice._t); renderPrice._t = setTimeout(() => { el.style.color = ''; }, 500);
+    if (app.ev) {
+      const open = app.ev.window.start === E.windowInfo(feed.now()).start ? (app.ev.window.bnOpen ?? app.ev.window.open) : null; // header shows Binance vs Binance open
+      const c = $('pxChg');
+      if (open) { const d = p - open; c.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} vs open`; c.className = 'chg ' + (d >= 0 ? 'up' : 'down'); }
+      else c.textContent = '';
+    }
+  }
+
+  function renderAll() {
+    const now = feed.now();
+    U.renderSignal(app.ev, mgr, now);
+    U.renderWindow(app.ev, app.mode, now, app.livePx);
+    if (app.ev) { U.renderGates(app.ev); U.renderFactors(app.ev); U.renderScalps(app.ev); }
+    U.renderHistory(mgr);
+    renderMarket();
+    drawChart();
+  }
+  function drawChart() { U.drawChart($('chart'), app.data, app.ev, app.tf, app.livePx, mgr.state.active); }
+
+  // ---------------------------------------------------------------- evaluation loop
+  async function cycle(manual) {
+    if (app.busy) return;
+    app.busy = true; $('refreshBtn').classList.add('busy');
+    try {
+      // While on the simulator, quietly probe the live feed every 4th cycle and switch back if it answers.
+      if (feed.isDemo() && !manual && ++app.demoCycles % 4 === 0 && location.hash !== '#demo') {
+        feed.stopDemo();
+        try { await feed.snapshot(); $('demoBanner').classList.remove('show'); if (mgr.state.active && mgr.state.active.demo) mgr.state.active = null; }
+        catch (err) { feed.startDemo('live sources unreachable'); }
+      }
+      // Candles and the Polymarket book are fetched together; the book has 3.5 s before we go on without it.
+      const mk = feed.isDemo() ? null : Promise.race([market.refresh(feed.now()), new Promise(r => setTimeout(r, 3500))]);
+      const d = await feed.snapshot();
+      await mk;
+      const now = feed.now();
+      if (app.livePx && !d.demo && now - d.priceTime < 5000) d.price = app.livePx;
+      d.ref = buildRef(d, now);
+      app.data = d;
+      app.ev = evaluate(d, now);
+      const events = mgr.step(app.ev, now);
+      mgr.resolve(d.m5, now, d.demo ? null : settleRef);
+      fetchResults(now);
+      if (events.includes('issued')) {
+        const s = mgr.state.active;
+        U.toast(`${s.dir > 0 ? 'UP' : 'DOWN'} · grade ${s.grade} · ${s.conf}%${s.cost ? ` · pay ${(100 * s.cost).toFixed(1)}¢ (edge +${(100 * s.edge).toFixed(1)}¢)` : ''} · invalidates ${U.px(s.inv)}`, s.dir > 0 ? 'up' : 'down');
+        fireAlert(s);
+      } else if (events.includes('invalidated')) U.toast(`Signal invalidated: ${mgr.state.active.endReason}`, 'down');
+      persist();
+      app.lastErr = null;
+      renderAll(); renderPrice();
+      const card = $('signalCard'); card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse');
+    } catch (e) {
+      app.lastErr = e;
+      console.warn('[cycle]', e.errors || e);
+      if ((e.failStreak >= 2 || !app.data) && !feed.isDemo()) {
+        feed.startDemo('live sources unreachable');
+        app.busy = false;
+        await cycle();
+        return;
+      }
+      if (!feed.isDemo()) {
+        $('errTxt').textContent = `Live data failed (${(e.errors || [e.message]).slice(0, 2).join('; ')}). Retrying on the next tick; the signal is held as stale.`;
+        $('errBanner').classList.add('show');
+      }
+      if (app.ev) renderAll();
+    } finally {
+      app.busy = false; $('refreshBtn').classList.remove('busy');
+      schedule();
+    }
+  }
+
+  // Align evaluations to :00, :15, :30, :45 of exchange time so every client agrees on the window.
+  let timer = null;
+  function schedule() {
+    clearTimeout(timer);
+    const now = feed.now();
+    app.nextAt = Math.ceil((now + 500) / REFRESH) * REFRESH + 250;
+    timer = setTimeout(cycle, app.nextAt - now);
+  }
+
+  // 1-second UI clock: refresh ring, window countdown, confidence decay.
+  setInterval(() => {
+    const now = feed.now();
+    const left = Math.max(0, app.nextAt - now);
+    $('refreshTxt').textContent = `${Math.ceil(left / 1000)}s`;
+    $('refreshArc').style.strokeDashoffset = String(62.83 * (1 - left / REFRESH));
+    U.renderSignal(app.ev, mgr, now);
+    U.renderWindow(app.ev, app.mode, now, app.livePx);
+    // Expire/close the active signal on the clock too, not only on refresh.
+    const a = mgr.state.active;
+    if (a && a.status === 'live') {
+      const dk = E.decay((now - a.t) / 1000, a.mode);
+      if (dk.phase === 'expired' || now >= a.wStart + 300000) { a.status = 'expired'; a.endT = now; a.endReason = dk.phase === 'expired' ? 'decayed' : 'window closed'; persist(); U.renderHistory(mgr); }
+    }
+  }, 1000);
+  setInterval(drawChart, 2000);
+
+  // Next-window preview: in the last 20 s of a window, run the model as if the current minute had just
+  // closed at the live price. The edge is priced in within the first minute of the new window, so this
+  // gives you the likely call before it opens. A heads-up chime plays for a provisional A/A+.
+  let warned = 0;
+  setInterval(() => {
+    const el = $('nextPrev'), now = feed.now(), w = E.windowInfo(now);
+    if (!app.data || w.remaining > 20) { el.hidden = true; return; }
+    const d = app.data, m1 = d.m1.map(x => ({ ...x })), lc = m1[m1.length - 1], px = app.livePx ?? d.price;
+    if (!lc || lc.t !== w.end - 60000) { el.hidden = true; return; }
+    lc.closed = true; lc.c = px; lc.h = Math.max(lc.h, px); lc.l = Math.min(lc.l, px);
+    let ev; try { ev = E.evaluate({ ...d, m1, price: px, ref: null }, app.mode, w.end); } catch (e) { el.hidden = true; return; }
+    el.hidden = false;
+    const side = ev.dir > 0 ? 'UP' : ev.dir < 0 ? 'DOWN' : 'FLAT';
+    const hi = ev.grade === 'A+' || ev.grade === 'A';
+    el.className = 'preview ' + (ev.dir > 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'up' : ev.dir < 0 && ['A+', 'A', 'B'].includes(ev.grade) ? 'down' : 'mute');
+    let odds = '';
+    const nq = app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 8000 ? app.nextQ : null;
+    if (ev.dir !== 0 && nq) {
+      const q = ev.dir > 0 ? nq.up : nq.dn;
+      if (q) { const e = ev.pWinOpen - q.cost; odds = ` · buy ${side} now ${(100 * q.price).toFixed(0)}¢ → edge ${e >= 0 ? '+' : '−'}${Math.abs(100 * e).toFixed(1)}¢`; }
+    }
+    el.textContent = `Next window in ${Math.ceil(w.remaining)}s: ${side} · grade ${ev.grade} · ~${Math.round(100 * ev.pWinOpen)}%${odds} (provisional)`;
+    if (!feed.isDemo() && !app.peeking && (!nq || now - nq.t > 3000)) {
+      app.peeking = true;
+      market.peek(w.end).then(q => { if (q) app.nextQ = { ...q, w: w.end, t: feed.now() }; }).catch(() => {}).finally(() => { app.peeking = false; });
+    }
+    if (hi && app.alerts && w.remaining <= 10 && warned !== w.end) { warned = w.end; beep(ev.dir); }
+  }, 1000);
+  // Keep the odds panel live between evaluations (book every 5 s while the tab is visible).
+  setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 5000);
+
+  // ---------------------------------------------------------------- controls
+  function setMode(m) {
+    app.mode = m;
+    document.querySelectorAll('.bar .seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    persist();
+    if (app.data) { app.ev = evaluate(app.data, feed.now()); renderAll(); }
+  }
+  document.querySelectorAll('.bar .seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('#tfSeg button').forEach(b => b.addEventListener('click', () => {
+    app.tf = b.dataset.tf;
+    document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    persist(); drawChart();
+  }));
+  $('refreshBtn').addEventListener('click', () => cycle(true));
+  const reEval = () => { if (app.data) { app.ev = evaluate(app.data, feed.now()); U.renderGates(app.ev); U.renderSignal(app.ev, mgr, feed.now()); } renderMarket(); persist(); };
+  $('mktUp').addEventListener('input', reEval);
+  $('minEdge').addEventListener('input', () => { const v = parseFloat($('minEdge').value); app.minEdge = Number.isFinite(v) ? Math.max(0, Math.min(20, v)) : 1; reEval(); });
+  $('stake').addEventListener('input', () => { const v = parseFloat($('stake').value); if (v > 0) { app.stake = v; persist(); U.renderHistory(mgr); } });
+  $('retryLive').addEventListener('click', () => { feed.stopDemo(); if (mgr.state.active && mgr.state.active.demo) mgr.state.active = null; $('demoBanner').classList.remove('show'); $('feedTxt').textContent = 'Connecting…'; app.livePx = null; cycle(true); });
+  let armed = 0;
+  $('clearHist').addEventListener('click', e => {
+    if (Date.now() - armed > 3000) { armed = Date.now(); e.target.textContent = 'Tap again to clear'; setTimeout(() => { e.target.textContent = 'Clear'; }, 3000); return; }
+    mgr.state.history = mgr.state.active && mgr.state.active.status === 'live' ? [mgr.state.active] : [];
+    e.target.textContent = 'Clear'; armed = 0; persist(); U.renderHistory(mgr);
+  });
+  $('copyCsv').addEventListener('click', async () => {
+    const rows = [['time', 'window', 'mode', 'call', 'grade', 'conf', 'entry_btc', 'open', 'open_src', 'invalidation', 'target', 'status', 'p_win', 'market_px', 'fee', 'cost', 'edge', 'odds_src', 'result', 'settled_by', 'binance_said', 'pnl_per_share']]
+      .concat(mgr.state.history.map(h => [new Date(h.t).toISOString(), new Date(h.wStart).toISOString(), h.mode, h.dir > 0 ? 'UP' : 'DOWN', h.grade, h.conf, h.price, h.open, h.openSrc || '', h.inv, h.tgt, h.status,
+        h.pWin != null ? h.pWin.toFixed(4) : '', h.mktPx ?? '', h.fee != null ? h.fee.toFixed(5) : '', h.cost != null ? h.cost.toFixed(4) : '', h.edge != null ? h.edge.toFixed(4) : '', h.oddsSrc || '',
+        h.result || 'pending', h.resSrc || '', h.bnResult == null ? '' : h.bnResult > 0 ? 'UP' : 'DOWN', h.pnl != null ? h.pnl.toFixed(4) : '']));
+    const csv = rows.map(r => r.join(',')).join('\n');
+    try { await navigator.clipboard.writeText(csv); U.toast('History copied as CSV'); } catch (err) { U.toast('Clipboard blocked by the browser'); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cycle(true); });
+  window.addEventListener('claude:export', e => e.detail && e.detail.setRows && e.detail.setRows('#histTbl', mgr.state.history.map(h => ({ Time: new Date(h.t).toLocaleString(), Call: h.dir > 0 ? 'UP' : 'DOWN', Grade: h.grade, Confidence: h.conf + '%', Entry: h.price, Invalidation: h.inv, Status: h.status, Result: h.result || 'pending' }))));
+  const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
+
+  // ---------------------------------------------------------------- boot
+  setMode(app.mode);
+  document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tf === app.tf)));
+  U.renderHistory(mgr);
+  if (location.hash === '#demo') feed.startDemo('demo requested');
+  cycle();
+})();
