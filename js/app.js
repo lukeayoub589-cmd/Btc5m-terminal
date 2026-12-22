@@ -462,7 +462,14 @@
     if (s == null) return;
     inwDone.add(`${w.start}:${s}`); inwBusy = true;
     try {
-      const k = await I.klines(w.start);
+      // Wait until Binance shows a bar for second s itself: that proves the bar for s-1 is final (not still forming,
+      // and not missing). Using a stale or half-formed last second made live inputs differ from the tested ones.
+      // Refetch every 0.6 s up to 5 s after the check time, then go ahead with what there is (as before).
+      let k = await I.klines(w.start);
+      while (!k.some(x => x.r >= s) && feed.now() < w.start + (s + 5) * 1000) {
+        await new Promise(z => setTimeout(z, 600));
+        k = await I.klines(w.start);
+      }
       const ev = I.features(k, w.start, s, feed.now()); ev.w = w.start; ev.s = s;
       const call = I.decide(ev, feeRate());
       app.inw = ev;
