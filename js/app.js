@@ -239,6 +239,7 @@
   function unlockAudio() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      decodeAlert();
       if (actx.state !== 'running') actx.resume().then(renderAlertBtn, () => {});
       const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();
       src.buffer = b; src.connect(actx.destination); src.start(0);
@@ -266,23 +267,58 @@
   function releaseAwake() { try { wake && wake.release(); } catch (e) {} wake = null; }
   document.addEventListener('visibilitychange', keepAwake);
   ['pointerdown', 'touchend'].forEach(t => document.addEventListener(t, keepAwake, { capture: true, passive: true }));
+  // Alert sound: Luke's own file, sounds/alert.mp3 (chosen Dec 22). The file opens with about 0.9 s of silence,
+  // so it's played from the first audible moment. The bytes are fetched at startup and decoded once audio exists;
+  // until then (or if the file can't load) the synthesized tweet below plays instead.
+  let alertBytes = null, alertBuf = null, alertOff = 0, alertDecoding = false, alertFailed = false, pendingBeep = 0;
+  fetch('sounds/alert.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('no file'))).then(b => { alertBytes = b; decodeAlert(); }).catch(() => { alertFailed = true; });
+  function playAlertBuf() {
+    const src = actx.createBufferSource(); src.buffer = alertBuf; src.connect(actx.destination);
+    src.start(actx.currentTime + 0.02, alertOff);
+  }
+  function decodeAlert() {
+    if (alertBuf || alertDecoding || alertFailed || !alertBytes || !actx) return;
+    alertDecoding = true;
+    const fail = () => { alertDecoding = false; alertFailed = true; };
+    const done = buf => {
+      const d = buf.getChannelData(0); let i = 0;
+      while (i < d.length && Math.abs(d[i]) < 0.01) i++;
+      alertOff = i < d.length ? Math.max(0, i / buf.sampleRate - 0.02) : 0; alertBuf = buf; alertDecoding = false;
+      // A beep asked for while the file was still decoding (e.g. the first tap after a reload) plays now.
+      if (pendingBeep && Date.now() - pendingBeep < 1500) { pendingBeep = 0; try { playAlertBuf(); } catch (e) {} }
+    };
+    try {
+      const pr = actx.decodeAudioData(alertBytes.slice(0), done, fail);
+      if (pr && pr.catch) pr.catch(fail);
+    } catch (e) { fail(); }
+  }
+  function tweet() {
+    const chirp = (t, f0, f1, len) => {
+      const o = actx.createOscillator(), g = actx.createGain(), vib = actx.createOscillator(), vg = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+      vib.frequency.value = 38; vg.gain.value = 140; vib.connect(vg); vg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); vib.start(t); o.stop(t + len + 0.01); vib.stop(t + len + 0.01);
+    };
+    const t = actx.currentTime + 0.02;
+    chirp(t, 4200, 2600, 0.07); chirp(t + 0.09, 4600, 2800, 0.08);
+    chirp(t + 0.30, 4200, 2600, 0.07); chirp(t + 0.39, 4600, 2800, 0.09);
+  }
   function beep() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
       audioForAlert();
-      const chirp = (t, f0, f1, len) => {
-        const o = actx.createOscillator(), g = actx.createGain(), vib = actx.createOscillator(), vg = actx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
-        vib.frequency.value = 38; vg.gain.value = 140; vib.connect(vg); vg.connect(o.frequency);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        o.connect(g); g.connect(actx.destination);
-        o.start(t); vib.start(t); o.stop(t + len + 0.01); vib.stop(t + len + 0.01);
-      };
-      const t = actx.currentTime + 0.02;
-      chirp(t, 4200, 2600, 0.07); chirp(t + 0.09, 4600, 2800, 0.08);
-      chirp(t + 0.30, 4200, 2600, 0.07); chirp(t + 0.39, 4600, 2800, 0.09);
+      if (alertBuf) { playAlertBuf(); return; }
+      decodeAlert();
+      if (alertDecoding) {
+        pendingBeep = Date.now();
+        setTimeout(() => { if (pendingBeep) { pendingBeep = 0; try { tweet(); } catch (e) {} } }, 1500);
+        return;
+      }
+      tweet();
     } catch (e) { /* audio blocked */ }
   }
   function notify(title, body, hold = 45000) {
