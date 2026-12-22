@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222085757">
-<link rel="stylesheet" href="css/styles.css?v=20261222085757">
+<meta name="build" content="20261222090646">
+<link rel="stylesheet" href="css/styles.css?v=20261222090646">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -21,187 +21,209 @@
 <body>
 <header class="bar">
   <div class="brand">
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#111824" stroke="#2a3850"/><path d="M6 19l5-6 4 4 4-7 5 5" fill="none" stroke="#22d3a0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="15" r="2" fill="#6ea8ff"/></svg>
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#111824" stroke="#2a3850"/><path d="M6 19l5-6 4 4 4-7 5 5" fill="none" stroke="#6ea8ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="15" r="2" fill="#e9eef6"/></svg>
     <div>BTC 5m Up/Down<small>Polymarket signal terminal</small></div>
   </div>
   <div class="feed" id="feed"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span></div>
-  <div class="ticker"><span class="px num" id="px" title="Binance BTCUSDT">—</span><span class="chg" id="pxChg"></span><span class="clpx num" id="pxCl"></span><span class="ages num mute" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span></div>
+  <div class="ticker" title="BTC on Polymarket's settlement scale (Chainlink BTC/USD), estimated from Binance minus the typical gap. Binance price is in the window panel's details.">
+    <span class="tk-lbl">BTC <span id="pxSrc">est.</span></span><span class="px num" id="px">—</span><span class="chg num" id="pxChg"></span>
+    <span class="ages num" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span>
+  </div>
   <div class="hdr-next" id="hdrNext" hidden></div>
   <button class="refresh" id="refreshBtn" type="button" title="Next signal check (every 5 s in the first 50 s of a window, then every 15 s). Click to check now." aria-label="Next signal check; click to check now">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle class="trk" cx="13" cy="13" r="10" fill="none" stroke-width="3"/><circle class="arc" id="refreshArc" cx="13" cy="13" r="10" fill="none" stroke-width="3" stroke-dasharray="62.83" stroke-dashoffset="0" stroke-linecap="round"/></svg>
     <span class="rlbl">check</span><span id="refreshTxt">15s</span>
   </button>
-  <button class="alertBtn" id="alertBtn" type="button" aria-pressed="false" title="Sound and browser alert for A/A+ calls in the first 45 seconds">
+  <button class="alertBtn" id="alertBtn" type="button" aria-pressed="false" title="Sound and browser alert for calls and scalp exits">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="alertTxt">Alerts off</span>
   </button>
-  <div class="seg" role="group" aria-label="Signal mode">
+  <div class="seg mode-seg" role="group" aria-label="Signal mode">
     <button type="button" data-mode="standard" aria-pressed="true">Standard</button>
     <button type="button" data-mode="scalp" aria-pressed="false">Scalp</button>
   </div>
 </header>
 
-<div class="banner demo" id="demoBanner"><span id="demoTxt">Live feed unreachable here, so the terminal is running on a simulated BTC feed. Open the page from your own browser (any static host or a local server) for live Binance data and Polymarket odds.</span><button type="button" id="retryLive">Retry live feed</button></div>
+<div class="banner demo" id="demoBanner"><span id="demoTxt">Live feed unreachable here, so the terminal is running on a simulated BTC feed. Open the page from your own browser (any static host or a local server) for live Binance data and Polymarket odds.</span><button type="button" id="retryLive">Retry live</button></div>
 <div class="banner err" id="errBanner"><span id="errTxt"></span></div>
+<div class="banner lost" id="lostBanner"><b>DATA LOST, check Polymarket.</b> <span id="lostTxt"></span></div>
 
 <main>
-  <section class="card action span-12" id="actionCard" data-kind="wait" aria-live="polite">
-    <div class="act-main">
-      <div class="act-verb" id="actVerb">WAIT</div>
-      <div class="act-sub" id="actSub">Loading live data…</div>
-    </div>
-    <div class="act-px"><span id="actMaxLbl">Pay up to</span><b class="num" id="actMax">—</b><small class="num" id="actNow"></small></div>
-    <div class="act-press" title="Taker buy vs sell volume over the last 5 minutes, plus the order book near the price">
-      <span>Buy / sell pressure</span>
-      <div class="pbar"><i id="pBuy" style="width:50%"></i></div>
-      <small class="num" id="pTxt">—</small>
-    </div>
-    <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
-  </section>
-  <section class="card signal span-7" id="signalCard" data-bias="NEUTRAL" aria-live="polite">
-    <div class="ring" id="ring" data-phase="none">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52" fill="none" stroke-width="9"/><circle class="val" id="ringVal" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-dasharray="326.73" stroke-dashoffset="326.73"/></svg>
-      <div class="inner"><div class="pct" id="confPct">—</div><div class="lbl">confidence</div></div>
-    </div>
-    <div class="sig-main">
-      <div class="sig-top">
-        <div class="bias" id="bias" data-v="NEUTRAL">NEUTRAL</div>
-        <div class="grade" id="grade" data-g="F">—</div>
-        <span class="pill" id="phasePill">Waiting for data</span>
+  <!-- One main card: WAIT (yellow) / UP (green) / DOWN (red), for which window, why, max price, countdown. -->
+  <section class="card main span-12" id="mainCard" data-state="wait" aria-live="polite">
+    <div class="m-top">
+      <div class="m-word" id="mWord">WAIT</div>
+      <div class="m-head">
+        <div class="m-for" id="mFor">—</div>
+        <div class="m-why" id="mWhy">Loading live data…</div>
+        <div class="m-tags" id="mTags"></div>
       </div>
-      <div class="sig-sub" id="sigSub">Evaluating 1m, 5m, 15m and 1h structure…</div>
-      <div class="decaybar" aria-hidden="true"><i id="decayBar"></i></div>
-      <div class="kv">
-        <div><span>Invalidation</span><b class="num" id="invLv">—</b><small id="invWhy"></small></div>
-        <div><span>Target liquidity</span><b class="num" id="tgtLv">—</b><small id="tgtWhy"></small></div>
-        <div><span>Entry price</span><b class="num" id="entryLv">—</b><small id="entryWhy"></small></div>
+      <div class="m-max call-only" id="mMaxBox"><span id="mMaxLbl">Max price</span><b class="num" id="mMax">—</b><small class="num" id="mNow"></small></div>
+      <div class="m-clock">
+        <div class="m-timer num" id="mTimer">—</div>
+        <div class="m-bar"><i id="mFill"></i><b id="mCut" title="45 s entry cutoff"></b></div>
+        <div class="m-bar-lbl"><span>▲ 0:45 entry cutoff</span><span>close</span></div>
       </div>
     </div>
+    <div class="m-grid call-only" id="mGrid"></div>
+    <div class="m-actions">
+      <a class="act-btn" id="actBtn" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket ↗</a>
+      <button class="btn" type="button" id="iEntered" hidden>I entered</button>
+      <button class="btn" type="button" id="iSold" hidden>I sold</button>
+      <div class="m-paper" id="mPaper">Paper: —</div>
+    </div>
+    <form class="m-form" id="realForm" hidden>
+      <span id="realFormLbl">Your fill</span>
+      <label>Avg price (¢)<input id="realPx" type="number" inputmode="decimal" min="1" max="99" step="0.1" required></label>
+      <label>Shares<input id="realSh" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+      <button class="btn" type="submit">Save</button><button class="btn" type="button" id="realCancel">Cancel</button>
+      <small>Only price and shares. Never enter a private key, seed phrase or password anywhere.</small>
+    </form>
   </section>
 
-  <section class="card span-5" aria-label="Current window">
+  <section class="card span-5 wincard" aria-label="Current window">
     <h2>Current 5-minute window <span class="tag num" id="winId">—</span></h2>
-    <div class="win-clock"><div><div class="big num" id="winLeft">5:00</div><div class="mute" style="font-size:12px">until resolution</div></div><div class="num mute" id="winPhase" style="text-align:right;font-size:13px"></div></div>
-    <div class="preview mute" id="nextPrev" hidden></div>
-    <div class="win-bar"><i id="winFill" style="width:0"></i><b id="winCut" style="left:60%"></b></div>
-    <div class="win-legend"><span>open</span><span id="cutLbl">entries close 0:45</span><span>close</span></div>
-    <div class="ptb">
-      <div><span id="openLbl">Price to beat (open)</span><b class="num" id="openPx">—</b></div>
+    <div class="ptb3">
+      <div><span>BTC now <small id="clNowLbl">(Chainlink est.)</small></span><b class="num" id="clNow">—</b></div>
+      <div><span id="openLbl">Price to beat</span><b class="num" id="openPx">—</b></div>
       <div><span id="distLbl">Distance</span><b class="num" id="distPx">—</b></div>
     </div>
     <div class="prob">
-      <div class="mute" style="font-size:12px;margin-bottom:6px">Calibrated P(Up) at resolution</div>
+      <div class="prob-lbl"><span>Chance of UP at the close</span><small>model + current distance + time left</small></div>
       <div class="bar"><i class="u" id="pUpBar" style="flex-basis:50%">UP 50%</i><i class="d" id="pDnBar" style="flex-basis:50%">50% DOWN</i></div>
     </div>
     <div class="pm" aria-label="Polymarket odds">
-      <div class="pm-head"><b>Polymarket</b><span class="tag" id="pmStatus">connecting…</span><a id="pmLink" class="mute" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">open market ↗</a></div>
+      <div class="pm-head"><b>Polymarket</b><span class="tag" id="pmStatus">connecting…</span><a id="pmLink" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">open market ↗</a></div>
       <div class="pm-grid">
-        <div class="pm-side up" id="pmUp"><span>Buy UP</span><b class="num" id="pmUpAsk">—</b><small class="num" id="pmUpEdge">—</small></div>
-        <div class="pm-side down" id="pmDn"><span>Buy DOWN</span><b class="num" id="pmDnAsk">—</b><small class="num" id="pmDnEdge">—</small></div>
+        <div class="pm-side" id="pmUp"><span>Buy UP</span><b class="num" id="pmUpAsk">—</b><small class="num" id="pmUpEdge">—</small></div>
+        <div class="pm-side" id="pmDn"><span>Buy DOWN</span><b class="num" id="pmDnAsk">—</b><small class="num" id="pmDnEdge">—</small></div>
       </div>
-      <div class="pm-foot mute" id="pmFoot">Prices are what a taker pays for your stake, plus the taker fee. Edge = calibrated win chance − cost.</div>
+      <div class="pm-foot" id="pmFoot">Prices are what a taker pays for your stake, plus the taker fee.</div>
     </div>
+    <div class="press" title="Taker buy vs sell volume over the last 5 minutes on Binance, plus the order book near the price">
+      <span>Buy / sell pressure</span><div class="pbar"><i id="pBuy" style="width:50%"></i></div><small class="num" id="pTxt">—</small>
+    </div>
+    <details class="sub-details">
+      <summary>Details: Binance price, basis, signal-only number</summary>
+      <div class="kv2" id="winDetails"></div>
+    </details>
     <details class="pm-settings">
-      <summary>Odds &amp; alert settings</summary>
+      <summary>Settings</summary>
       <div class="pm-set">
-        <label for="minEdge">Min edge to call (¢)<input id="minEdge" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="1"></label>
+        <label for="minEdge">Min edge to call (¢, at least 0.5)<input id="minEdge" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" value="1"></label>
         <label for="stake">Stake per call ($)<input id="stake" type="number" inputmode="decimal" min="1" step="1" value="10"></label>
         <label for="mktUp">Manual UP price (¢), only if live odds fail<input id="mktUp" type="number" inputmode="decimal" min="1" max="99" step="0.5" placeholder="e.g. 54"></label>
+        <label for="wallet">Your Polymarket wallet address (public, optional)<input id="wallet" type="text" spellcheck="false" autocomplete="off" placeholder="0x… (stored only in this browser)"></label>
+        <small class="set-note">The address is only used to read your public fills from Polymarket. It is saved in this browser, never in the site's code. Never paste a private key or seed phrase anywhere.</small>
+        <div class="set-row"><button class="btn" type="button" id="exportBooks">Export recorded order books</button><small id="recInfo"></small></div>
       </div>
     </details>
   </section>
 
-  <section class="card span-8" aria-label="Chart">
-    <h2>Structure map
+  <section class="card span-7 chartcard" aria-label="Chart">
+    <h2>Chart <small class="h-note">Binance prices</small>
+      <label class="zt"><input type="checkbox" id="zonesToggle"> OB / FVG zones</label>
       <span class="tag seg" role="group" aria-label="Chart timeframe" id="tfSeg">
         <button type="button" data-tf="m1" aria-pressed="false">1m</button>
         <button type="button" data-tf="m5" aria-pressed="true">5m</button>
         <button type="button" data-tf="m15" aria-pressed="false">15m</button>
       </span>
     </h2>
-    <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with order blocks, fair value gaps and signal levels"></canvas></div>
+    <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat and signal levels"></canvas></div>
     <div class="chart-legend">
-      <span><i style="background:rgba(34,211,160,.35)"></i>Bullish OB</span>
-      <span><i style="background:rgba(255,92,122,.35)"></i>Bearish OB</span>
-      <span><i style="background:rgba(169,139,255,.35)"></i>Open FVG</span>
-      <span><i style="background:#f5b544"></i>Price to beat</span>
-      <span><i style="background:#ff5c7a"></i>Invalidation</span>
-      <span><i style="background:#6ea8ff"></i>Target</span>
+      <span><i style="background:#e9eef6"></i>Price to beat (Binance equivalent)</span>
+      <span><i style="background:#6ea8ff"></i>Invalidation</span>
+      <span><i style="background:#a98bff"></i>Target</span>
+      <span><i style="background:rgba(233,238,246,.25)"></i>Nearest opposing zone</span>
     </div>
   </section>
 
-  <section class="card span-4" aria-label="No-trade filters">
+  <section class="card span-5" aria-label="Hard filters">
     <h2>Hard filters <span class="tag" id="gateSum"></span></h2>
-    <ul class="gates" id="gates"></ul>
+    <ul class="gates" id="gatesFail"></ul>
+    <details class="gates-pass"><summary id="gatesPassSum">—</summary><ul class="gates" id="gatesPass"></ul></details>
+    <div class="gates-info" id="gatesInfo"></div>
   </section>
 
-  <section class="card span-6" aria-label="Confluence factors">
-    <h2>Confluence &amp; model inputs <span class="tag num" id="modeTag">Standard</span></h2>
+  <details class="card span-7 conf" aria-label="Confluence and model inputs">
+    <summary><h2>Confluence &amp; model inputs <span class="tag num" id="modeTag">details</span></h2></summary>
     <div class="factors" id="factors"></div>
-    <div class="score"><span>Model P(Up) <b id="modelV">—</b></span><span>Score <b id="scoreV">—</b> / 100</span><span>Agreeing <b id="agreeV">—</b></span><span>15m/1h aligned <b id="htfV">—</b></span><span>Trigger <b id="trigV">—</b></span></div>
-  </section>
+    <div class="score"><span title="The model's own number before the distance to the price to beat is added">Signal only, P(Up) <b id="modelV">—</b></span><span>Score <b id="scoreV">—</b> / 100</span><span>Agreeing <b id="agreeV">—</b></span><span>15m/1h aligned <b id="htfV">—</b></span><span>Trigger <b id="trigV">—</b></span></div>
+  </details>
 
-  <section class="card span-6" aria-label="Scalp opportunities">
-    <h2>Scalp opportunities <span class="tag mute">1m triggers · not replay-tested</span></h2>
-    <div class="scalps" id="scalps"><div class="empty">Scanning 1m sweeps, gaps and blocks…</div></div>
-  </section>
-
-  <section class="card span-12" aria-label="Signal history">
-    <h2>Signal history
+  <section class="card span-12" aria-label="Records">
+    <h2>Paper and live record
       <span class="hist-actions"><button class="btn" type="button" id="copyCsv">Copy CSV</button><button class="btn danger" type="button" id="clearHist">Clear</button></span>
     </h2>
     <div class="stats" id="stats"></div>
-    <div class="mfresh mute" id="mFresh"></div>
-    <div class="mfresh"><span id="preTxt"></span> <button class="btn" type="button" id="preCsv">Copy test CSV</button></div>
-    <div class="scroll"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Mode</th><th>Call</th><th>Grade</th><th>Conf</th><th>Signal</th><th>Paper fill</th><th>+600ms</th><th>Edge</th><th>Open</th><th>Invalidation</th><th>Status</th><th>Result</th><th>Settled by</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
+    <div class="mfresh" id="mFresh"></div>
+    <div class="mfresh pre-line"><span id="preTxt"></span> <button class="btn" type="button" id="preCsv">Copy pre-open test CSV</button></div>
+    <div class="scroll" id="stdHist"><table id="histTbl"><thead><tr><th>Time</th><th>Window</th><th>Entry vs open</th><th>Call</th><th>Grade</th><th title="best ask when the call fired">Ask</th><th title="your stake walked through the book">Fill</th><th>Fee</th><th title="same order ~600 ms later">+600ms</th><th>Edge</th><th>Status</th><th>Polymarket result</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll" id="scalpHist" hidden><table id="scalpTbl"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th>Entry</th><th>+600ms</th><th>TP</th><th>Stop</th><th>Exit</th><th>Why exit</th><th>Net / share</th><th>Net P&amp;L</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <details class="card rules">
-    <summary>How the signal is built, graded and invalidated</summary>
-    <div class="rules-body">
-      <div><h3>What testing on official results found</h3><ul>
-        <li>The old Binance-tuned rules won only 51.8% against Polymarket's own Chainlink results on 208 unseen days, about break-even after the fee. Binance and Polymarket disagree on direction in about 1 window in 10.</li>
-        <li>The direction now comes from a model trained on official results (May–Oct). On Nov 20–Dec 21, Standard calls won 64.6% (A+ 73.5%, A 68.8%, B 60%). That is not a clean out-of-sample result: the model wasn't trained on those days, but the filters and factors were designed on Nov 25–Dec 21 data, so it is probably too high.</li>
-        <li>Its strongest input is the last minute's Binance move: Chainlink's opening print lags the exchanges.</li>
-        <li><b>The pre-open edge is unproven.</b> An earlier version said buying just before the open returned about +20%. That was wrong: the test used prices from 60 seconds before the open, before the signal existed. At the open itself, 110 calls returned about +1% using an assumed 1¢ spread and no delay, which is too few to tell apart from zero. The pre-open paper test under Signal history now records real asks to find out.</li>
-      </ul></div>
-      <div><h3>Inputs, every 15 seconds</h3><ul>
-        <li>1m, 5m, 15m and 1h BTCUSDT candles plus the order book from Binance; live trades by WebSocket between refreshes.</li>
-        <li>The current Polymarket market (Gamma API) and both order books (CLOB API), refreshed every 5 seconds. The price shown is the average fill for your stake.</li>
-        <li>Fails over to Binance data-api (used automatically where api.binance.com is geo-blocked), Binance.US, then Coinbase. Clock is synced to the exchange so windows line up with Polymarket's boundaries.</li>
-        <li>Zones, pivots and sweeps use closed candles only, so nothing repaints.</li>
+  <details class="card rules span-12" id="rules">
+    <summary>How the signal is built</summary>
+    <div class="rules-body" id="rulesBody">
+      <div><h3>When to buy (tested Dec 22)</h3><ul>
+        <li>The call for the next window shows 40 s before it opens and is recorded as a paper buy in the last 20 s. Whether that pays is <b>unproven</b>.</li>
+        <li>Tested on 1,337 past calls (Nov 20–Dec 22) at real Polymarket trade prices, taker fee 0.05 × p × (1 − p) included, no extra delay:
+          <table><tr><th>Bought</th><th>Typical fill</th><th>Cautious fill*</th></tr>
+          <tr><td>20 s before open</td><td>+7.6%†</td><td>+3.1%†</td></tr>
+          <tr><td>0–15 s after</td><td>+2.1%</td><td>−2.9%</td></tr>
+          <tr><td>15–30 s after</td><td>+0.3%</td><td>−4.0%</td></tr>
+          <tr><td>30–45 s after</td><td>−0.5%</td><td>−4.6%</td></tr></table>
+          <small>*80th-percentile trade price in that slice. Trade records include maker fills, so they are real prices but not pure asks. †Overstated: this row used the call as made at the open, up to 20 s before that call existed.</small></li>
+        <li>So calls after the open are marked "Late, little edge" and pre-open calls "Edge unproven". The live paper record and the separate pre-open test at real asks (under the record) will settle it.</li>
+        <li>The old "+20% before the open" figure is invalid: it used prices from 60 s before the open, before the signal existed.</li>
+        <li>No new calls after 0:45 into a window. The bar on the main card marks that cutoff.</li>
       </ul></div>
       <div><h3>Model and grades</h3><ul>
-        <li>P(Up) at the open is a logistic model of the last 1/3/5/15/60-minute Binance returns, 5-minute taker-buy share, the seven factor readings and the confluence score.</li>
-        <li>The grade comes from the model's edge |P − 50%|: A+ at 7 points or more (72% held-out), A at 5 or more (63%), B at 3 or more (about 60%). Only A+, A and B can become calls.</li>
-        <li>The calibrated win chance is 50% + 1.8 × edge, capped at 70%. A call also has to beat the live Polymarket ask plus the fee by your minimum edge.</li>
-        <li>In the last 20 seconds, a provisional call for the next window is shown.</li>
+        <li>P(Up) at the open is a logistic model of the last 1/3/5/15/60-minute Binance returns, 5-minute taker-buy share, the factor readings and the confluence score. Its strongest input is the last minute's move: Chainlink's opening price lags the exchanges.</li>
+        <li>Grade from the model's edge |P − 50%|: A+ at 7 points or more, A at 5, B at 3. Only A+, A and B can become calls.</li>
+        <li>Win chance at the open = 50% + calibration × edge, capped at 70% (calibration 1.8×, adjusted 1.4–2.2× from the live record). The main probability adds the current distance to the price to beat and the time left. The signal-only number is in the window card's details.</li>
+        <li>A call must beat the Polymarket price plus the fee by your minimum edge. With no lean, that check shows N/A, never a pass.</li>
       </ul></div>
-      <div><h3>Hard no-trade zones</h3><ul>
-        <li>Stale feed, dead volatility (ATR5 below its 15th percentile), shock candle (over 3.5× ATR1), 15m/1h trend opposing the call, mid-range chop without a trigger, RSI overextension, an opposing OB/FVG directly ahead or price sitting inside one.</li>
-        <li>No new calls after 0:45 into the window. Price within $12 or 0.15×ATR5 of the open after the first minute means Binance-vs-Chainlink basis matters: no trade.</li>
+      <div><h3>How honest are the test numbers?</h3><ul>
+        <li>The model's coefficients were fit on May–Oct 2026 only.</li>
+        <li>But several settings were chosen while looking at Nov 20–Dec 21: the 1.8× calibration and 70% cap, the factor definitions and filters, the 1-second-data decision, and the Dec 22 filter change. So results on that period are not out-of-sample.</li>
+        <li>The only clean test is the live paper record from Dec 22 on. It is labelled Unproven until 200 calls.</li>
       </ul></div>
-      <div><h3>Cap, decay, invalidation</h3><ul>
-        <li>At most 2 calls per window, 45s apart. The second must beat the first's confidence, and a reversal needs A+.</li>
-        <li>Standard: full confidence for 45s, then it fades to 35% and expires at 90s. Scalp: 30s, expiring at 60s. Reconfirmations don't reset the clock.</li>
-        <li>A call is invalidated the moment live price trades through the level (the nearest structure plus a small buffer) or the engine flips with a score of 35 or more. It still resolves on the 5m close. In the replay, invalidated calls won about 42%.</li>
+      <div><h3>Price to beat and the basis</h3><ul>
+        <li>Polymarket settles on Chainlink BTC/USD. The page shows BTC, the price to beat and the distance on that scale, marked "est." where estimated.</li>
+        <li>Price to beat: Polymarket's official value once published (1–5 min after the open). Until then, a 60 s Binance average before the open minus the usual gap (checked on 40 windows: median error $1.8, max $6.2; shown as ±$5).</li>
+        <li>Binance − Chainlink gap: the median of the last 20 windows. Tested on 8,923 windows against the gap measured at each window's own open: the median predicted the official result better at every point (68.3% vs 66.1% one minute in, 92.2% vs 88.6% at four minutes), so it stays.</li>
+        <li>The chart uses Binance prices, so its price-to-beat line is the Binance equivalent.</li>
       </ul></div>
-      <div><h3>Reading it honestly</h3><ul>
-        <li>P(Up) combines distance from the open, time left and 1m volatility, shifted by the grade's measured win rate. The odds panel compares it with what each side costs right now.</li>
-        <li>Results are settled by Polymarket's official outcome (Chainlink BTC/USD), falling back to Binance only if Polymarket hasn't published after 30 minutes.</li>
-        <li>Past replay results don't guarantee future ones. Trust the live hit rate this page logs by grade over any claim, including this one.</li>
+      <div><h3>Filters</h3><ul>
+        <li>Blocking: stale data (over 10 s), shock candle, 15m/1h trend against the call, mid-range chop, overextension, too close to the price to beat, entry window closed, price to beat not loaded, not beating the odds.</li>
+        <li>Info only, not counted: volatility floor and room to move (an opposing zone ahead). Removing them as blockers kept the hit rate (65.5% vs 64.8%) at 3× the calls.</li>
+        <li>At most 2 calls per window, 45 s apart; a call is invalidated if BTC trades through its level or the model flips hard.</li>
+      </ul></div>
+      <div><h3>Scalp mode (paper only)</h3><ul>
+        <li>Buys one side at the ask and sells it back at the bid before the window ends. Every call shows max entry, take-profit, stop, exit-by time, net win and net loss per share after both taker fees, spread and expected slippage for your stake, and the break-even win rate.</li>
+        <li>Only called if net reward ≥ net risk, spread ≤ 3¢, the book can fill your stake and absorb the exit, data is under 5 s old and at least 45 s remain before the exit time.</li>
+        <li>The stop is locked. Never widen it, average down or hold a scalp to the result. Paper exits record the actual bid, so a gap through the stop shows the worse fill.</li>
+        <li>No public history of Polymarket order books exists, so scalps couldn't be replay-tested. The page records books in your browser for a future test (export in Settings). Scalps against the main model are labelled and scored separately. If paper scalps with the model lose money after 50 trades, scalp calls switch off.</li>
+        <li>Optional: your public wallet address lets the page read your real fills (Polymarket's public feed, cached about 15 s). It is stored only in this browser. Never enter a private key, seed phrase or password.</li>
+      </ul></div>
+      <div><h3>Data and records</h3><ul>
+        <li>Binance candles, trades and order book (with failover to other Binance hosts and Coinbase); Polymarket's market, order books and official results.</li>
+        <li>Every paper call logs entry time vs the open, the ask, your stake's fill, the fee, a second fill 600 ms later, and Polymarket's result. Standard and Scalp records are separate, and real trades are kept apart from paper.</li>
+        <li>Past results don't guarantee future ones. Trust the live record over any claim, including these.</li>
       </ul></div>
     </div>
   </details>
 </main>
-<footer>Informational tool, not financial advice. No signal system guarantees a win rate. 5-minute BTC moves are close to random, and Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance's USDT price and disagrees with Binance on direction in roughly 1 window in 10.</footer>
+<footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222085757"></script>
-<script src="js/engine.js?v=20261222085757"></script>
-<script src="js/data.js?v=20261222085757"></script>
-<script src="js/poly.js?v=20261222085757"></script>
-<script src="js/preopen.js?v=20261222085757"></script>
-<script src="js/ui.js?v=20261222085757"></script>
-<script src="js/app.js?v=20261222085757"></script>
+<script src="js/indicators.js?v=20261222090646"></script>
+<script src="js/engine.js?v=20261222090646"></script>
+<script src="js/data.js?v=20261222090646"></script>
+<script src="js/preopen.js?v=20261222090646"></script>
+<script src="js/poly.js?v=20261222090646"></script>
+<script src="js/scalp.js?v=20261222090646"></script>
+<script src="js/ui.js?v=20261222090646"></script>
+<script src="js/app.js?v=20261222090646"></script>
 </body>
 </html>

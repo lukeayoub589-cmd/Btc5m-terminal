@@ -10,10 +10,11 @@ css/styles.css      dark terminal theme, responsive grid
 js/indicators.js    EMA, ATR, RSI, pivots, structure, order blocks, FVGs, liquidity sweeps
 js/engine.js        confluence scoring, hard filters, grading, confidence, levels, signal lifecycle
 js/data.js          Binance REST + WebSocket, failover, clock sync, simulator
-js/preopen.js       paper test of pre-open calls at real asks, now and 600 ms later
 js/poly.js          Polymarket market (Gamma), order books (CLOB), taker fees, official results
+js/scalp.js         scalp plans in share prices, live trade tracker, wallet fills, order-book recorder
+js/preopen.js       separate paper test of pre-open calls at real asks, now and 600 ms later
 js/ui.js            rendering + canvas chart
-js/app.js           15s loop, mode toggle, persistence
+js/app.js           evaluation loop, main card, pre-open calls, scalp wiring, persistence
 ```
 
 ## Live data and the 15-second refresh
@@ -35,18 +36,18 @@ js/app.js           15s loop, mode toggle, persistence
 - **Chainlink:** Polymarket settles on Chainlink BTC/USD. Its public live Chainlink stream (`ws-live-data`) was retired in late 2026 and the replacement (PolyBolt) needs CLOB API keys, which must not go in a web page. So the terminal uses the Chainlink numbers Polymarket publishes: `priceToBeat` for the open (or the previous window's `finalPrice`, which is the same number), `finalPrice` for the close, and the official Up/Down result. Polymarket publishes these about 5–15 minutes after the window. While a window is live, distance is measured as Binance's move since its own open, which equals the Chainlink move as long as the Binance−Chainlink basis (median +$58) stays put.
 - **Settlement order:** official Polymarket result → Chainlink open/final price → Binance 5m candle (only after 30 minutes with nothing from Polymarket). Binance's verdict is stored alongside, and the page counts how often it disagreed.
 
-## Action panel (top of the page)
+## Main card (top of the page)
 
-One answer for right now, updated twice a second:
-- **BUY UP / BUY DOWN** while a call is live, with **"Pay up to"**: the highest price where the calibrated win chance still beats price + taker fee by your minimum edge (solves p + r·p(1−p) = P(win) − min edge). If the market has already moved past it, it switches to **TOO LATE** so you don't chase.
-- **GET READY: UP/DOWN** in the last 40 s before a window opens when the provisional call is B or better, with the next market's live price (its book is read every 2 s), so you can buy before the jump. In the last 30 s the header also shows a compact countdown: `Next UP B · 0:12 · edge +3.1¢`.
-- **OPEN: UP/DOWN** in the first seconds of the new window: the panel and odds switch to the new market instantly (the market was preloaded during GET READY) and the max price stays on screen until the first live evaluation confirms or drops the call.
-- The max price is large and colour-coded: green while the current price is 2¢+ under it, amber within 2¢, red above it.
-- **WAIT** lists every check that blocked the call, with its detail (e.g. `blocked: 15m/1h not opposing (HTF -0.73); price and odds fresh (trade 12s · book 0.4s)`).
-- **Open on Polymarket** goes straight to the right market (the next one during GET READY).
-- **Buy/sell pressure**: taker buy vs sell share over the last 5 minutes and the order-book imbalance near the price. This is context. The model already uses it, and it *fades* it: heavy buying at this horizon slightly favours DOWN.
-- Near-settled sides (under 5¢ or over 95¢) never show an edge or pass the odds gate.
-- If the market prices our side more than 15¢ below our win chance, the call is blocked as "market strongly disagrees": Polymarket traders see the live Chainlink price and we don't. In the priced history, 85 of 90 calls cost 55¢ or more in the first minute, so a real call almost never looks like that.
+One card answers "what do I do now", coloured as a whole: **WAIT yellow, UP green, DOWN red**. Yellow, green and red are used for the call only; everything else on the page is white, grey or blue (candles stay green/red).
+- It always says which window it is for, the main reason in one line, and the countdown. The bar marks the 0:45 entry cutoff.
+- **Next window: UP/DOWN** appears 40 s before a window opens when the next window's call is B or better and passes every filter, with the **max price** (the highest price where win chance still beats price + taker fee by your minimum edge) and the next market's live price (read every 2 s). The paper buy is recorded in the last 20 s. This is the main entry (see "When to buy" below).
+- If the next market already costs more than the max price: **WAIT, already priced in**.
+- A call made after the open is shown as UP/DOWN with the tag **"Late, little edge"**; if its side now costs more than the max price, WAIT "don't chase".
+- On WAIT the max price, grade, confidence, invalidation and target are hidden.
+- Timer: "Next window opens in 0:15", "Entry open: 0:32 left", "Entry closed, next call in 1:36".
+- The paper record line ("Paper (Standard): 12/200 calls · P&L after fees · Unproven") is always on the card. Standard and Scalp records are separate. Because the entry timing changed, the 200-call count restarted on Dec 22 at 1:15 AM PT; earlier calls stay in the table but are not counted.
+
+The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), one probability of UP at the close (model + distance + time left), Polymarket prices for both sides with fees, and buy/sell pressure (context only; the model fades it). Binance price, the basis and the signal-only probability are in its details. Filters list the failed checks first in plain words ("Too close to price to beat: $17 (needs $25)"), the passed ones collapsed ("9 passed"), and info-only items separately. Confluence inputs are collapsed; "fade" means the signal is used in reverse.
 
 ## Live log, P&L and alerts
 
@@ -55,10 +56,11 @@ One answer for right now, updated twice a second:
 - **Adaptive calibration:** win chance = 0.5 + k·model edge. k starts at the held-out 1.8× and blends toward what the last 80 settled live calls imply, weighted n/(n+60), hard-bounded to 1.4–2.2× (no change until 10 live calls). Shown in the stats strip. The minimum edge setting can't go below 0.5¢. Only the edge gate moves; the hard filters and signal cap never change.
 - **Data freshness:** the header shows the age of the last Binance trade and the last Polymarket book read. New calls are blocked while either is over 10 s old.
 - **Basis:** the footer of the odds panel shows the median Binance−Chainlink basis over the last 20 published windows and its spread (median abs deviation). When the spread is large the "clear of price to beat" filter widens (2.5× the spread, minimum $12).
-- **Chart:** price to beat (solid amber, Binance scale), invalidation (red dashed; `inv?` before a call fires) and the nearest opposing zone (red band, for context).
+- **Chart:** Binance prices. Price to beat as its Binance equivalent (solid white), invalidation (blue dashed), target (purple) and the nearest opposing zone (grey band). OB/FVG zones have a toggle (off by default). The chart fills the space beside the window card.
+- **Every paper call logs** entry time relative to the open (negative = before), the ask, your stake's fill, the fee, the +600 ms fill and Polymarket's official result.
 - **Model freshness:** under the stats strip: training window, test window, coefficient date, and a "due for a refit" warning after 35 days.
-- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. Whether this can be bought at a profit is unproven (see the correction under Results). In one live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
-- **Alerts** (bell button): a heads-up chime when the preview shows A/A+ in the last 10 s, then a synthesized bird "tweet" tone, a browser notification, a vibration on phones, and the tab title change, for A and A+ calls issued in the first 45 s of a window. Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
+- **Next-window preview:** in the last 40 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 2 s, so you see the likely call, what that side costs right now and the edge, before the open. This is where the edge is: in a live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
+- **Alerts** (bell button): a heads-up chirp when the next window shows A/A+ in the last 30 s, then the bird "tweet" tone, a browser notification, a vibration on phones and a tab-title change when the pre-open call is recorded, and on every scalp exit (take profit, stop, time exit). Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
 
 ## Trading logic (v3: trained on Polymarket's official results)
 
@@ -119,18 +121,27 @@ Full engine (model + every filter + the signal cap), evaluated at each window op
 | Nov 20–Dec 21 2026 (not trained on, not clean) | Scalp | 118 | 66.1% ±9.0 | 72% (18) | 75% (28) | 61% (72) |
 | May–Nov 20 2026 (mostly training) | Standard | 2,789 | 56.9% | 61.0% | 57.7% | 55.4% |
 
-**Not a clean out-of-sample result:** the filters and factors were designed on Nov 25–Dec 21 data, which overlaps this test, so 64.6% is probably too high. "Held out" elsewhere in this file only means the model's weights weren't trained on those days.
-
 Month-by-month walk-forward (train on all earlier months, test the next) for model edge ≥ 3 pts: Jul 52.8%, Aug 48.7%, Sep 58.2%, Oct 61.1%, Nov 62.7%, Dec 63.5%. The effect has grown since late summer; it was absent in August.
 
-**What Polymarket charged** (research/market_check.py, the 110 held-out Standard calls that still have price history):
+**When to buy.** Two corrections, both Dec 22 2026:
 
-| Buy at | Avg cost incl. 1¢ spread + fee | Hit | ROI per $1 |
-|---|---|---|---|
-| 60 s before the open (**invalid: before the signal existed**) | 54.8¢ | 65.5% | ~~+19.6%~~ |
-| At the open | 65.0¢ | 65.5% | **+1.4%** |
+1. **The old "+19.6% bought before the open" is invalid.** `prices-history` stamps each price at the start of its minute, so that row bought 60 s before the open, before the signal existed (it needs BTC data up to the open). Checked on 120 recent windows and live in the 12:55 AM PT window. Script kept in `research/market_check.py` with a warning.
+2. **Re-test on real Polymarket trades** (data-api `/v2/trades`, every fill on our side in each time slice) for 1,337 calls with the current filters, Nov 20–Dec 22, 65.2% won; fee 0.05·p(1−p) added; no extra delay:
 
-**Correction, Dec 22 2026: the +19.6% is invalid.** `prices-history` stamps each price at the start of its minute, so the "last minute before the open" row bought 60 s before the open, while the signal uses BTC data up to the open. Checked on 120 recent windows: in-window prices track BTC at the start of their minute (correlation 0.81–0.87) better than at the end (0.65–0.73), and the price stamped 60 s before the open barely reflects the last minute's move (0.16) while the one stamped at the open does (0.80). So most of that move is already priced in at the open. Checked live too, in the 12:55 AM PT window on Dec 22: the price stamped 60 s before the open was 46¢; the live book was 46.5¢ at the start of that minute and 30.5¢ at its end. The +1.4% also assumes a 1¢ spread and no delay, on 110 calls, so it can't be told apart from zero. Whether any edge can be bought in the last 40 s is **unproven**. `js/preopen.js` now logs the real ask when each pre-open call first appears and again 600 ms later, settled by Polymarket's official result. Judge it by the 600 ms P&L after at least 200 filled calls. The page shows a provisional next-window call in the last 20 seconds (with a heads-up chime for A/A+ when alerts are on), evaluates at :00 of each window, and only calls a side when its *live* ask plus fee is below the calibrated win chance.
+| Bought | Avg cost | ROI at typical (median) fill | ROI at cautious (80th pct) fill | Only if ≤ max price (typical / cautious) |
+|---|---|---|---|---|
+| 20 s before the open † | 60.6¢ | +7.6% ±4.3 | +3.1% | +14.4% (n=299) / +9.4% (n=166) |
+| 0–15 s after | 63.6¢ | +2.1% | −2.9% | +3.2% / −0.3% |
+| 15–30 s after | 64.4¢ | +0.3% | −4.0% | −6.0% / −12.9% |
+| 30–45 s after | 64.6¢ | −0.5% | −4.6% | −5.8% / −13.2% |
+
+† **Overstated (look-ahead):** this row priced the call *as made at the open* with trades from up to 20 s earlier, before that call existed. The strongest input is the last minute's move, so the call 20 s early can differ. The after-open rows don't have this problem. Trade records include maker fills, so they are real prices but not pure asks.
+
+What it supports: **entries after the open have little or no edge** after fees. Whether the pre-open call pays is **unproven**. The page shows the next window's call 40 s before the open marked "Edge unproven", records it as a paper buy in the last 20 s at the real ask (and 600 ms later), and marks in-window calls "Late, little edge". `js/preopen.js` keeps a separate pre-open test at real asks. A clean test would re-run the signal at −20 s from 1-second Binance data. Scripts: `research/timing.py` + `research/timing_report.py`.
+
+**Basis test.** The Binance−Chainlink gap used for distance is the median of the last 20 windows. Tested on 8,923 windows (Nov 20–Dec 20) against the gap measured at each window's own open, predicting the official result from Binance t seconds in: 60 s 68.3% vs 66.1%, 120 s 76.2% vs 73.2%, 180 s 83.8% vs 81.3%, 240 s 92.2% vs 88.6%. Final-price error: median $13.9 vs $19.1. The median stays. Script: `research/basis_test.py`.
+
+**Is Nov 20–Dec 21 out-of-sample?** Not fully. The coefficients (Dec 21 update) were fit on May–Oct only, but the 1.8× calibration and 70% cap, the factor definitions and filters, the 1-second-data decision and the Dec 22 filter change were all chosen while looking at Nov 20–Dec 21. Treat the numbers above as in-sample for those choices. The clean test is the live paper record from Dec 22 on, labelled "Unproven" until 200 calls.
 
 **Second-level data didn't help.** Adding Binance 1-second returns over the last 5/10/20/30 s and the last 10 s of taker flow (research/fetch_seconds.py, Oct–Dec 2026, 23,328 windows; trained Oct–Nov, tested Dec) moved held-out accuracy from 58.0% to 58.2% overall, with no gain in any edge band. The 1-minute inputs already capture the lag, so the model stays on 1-minute data.
 
@@ -163,7 +174,17 @@ Caveats: 31 held-out days (±5 points); the factor definitions and filters were 
 
 **P(Up) during the window** = Φ(ln(price/open) / (σ₁ₛ·√T) + dir·2.5·(P_win − 0.5)), where σ comes from the last 60 1m returns, T is the seconds left, and P_win is the calibrated model win chance above. The odds panel shows the edge of each side against its live price after the fee.
 
-**Scalp opportunities** (always shown) come from 1m triggers: a reclaimed sweep, an FVG retest, or an OB bounce/rejection. Risk is 0.3–3×ATR1, reward runs to the next 1m swing, and setups need 0.8–8R. Setups that agree with 5m structure are listed first. These are continuation-style setups and were **not** part of the replay, so treat them as context.
+## Scalp mode (paper only)
+
+Scalps buy one side's shares at the ask and sell them back at the bid before the window ends. Triggers are 1m setups (reclaimed sweep, FVG retest, OB reaction); everything else is in share prices:
+- **Every call shows** side, max entry, take-profit, stop, exit-by time, net win and net loss per share after costs, and the break-even win rate. If anything is missing, the card shows WAIT.
+- **Real book prices only:** entry = your stake walked through the asks; exits are read from the bids for your share count (never mid or last price). TP/stop are the book mid moved by the model's fair-value change between now and the BTC target/invalidation, read on the bid side.
+- **Costs:** taker fee 0.05·p(1−p) on the buy and on the sell (Polymarket charges takers at match time on both sides; makers pay nothing), the spread, expected slippage for your size from today's bid depth, and an extra 1¢ on stops for gaps.
+- **Rule:** net reward ≥ 1× net risk after all costs (replaces "reward ≥ 0.8× risk"). No call if the spread is over 3¢, the book can't fill the stake or absorb the exit, data is over 5 s old, or there are under 45 s to the exit time (exit by 2 minutes after entry and at least 30 s before the window closes). Max 2 per window.
+- **Tracker:** after a call, HOLD / TAKE PROFIT / STOP / TIME EXIT with the current sell price for your shares and net P&L, in the call's colour. Sound + notification on every exit. It stays until shares are zero and shows shares left after partial sells. The stop is locked: never widen it, average down or hold to the result. Paper exits are recorded at the actual bid, so a gap through the stop shows the worse fill. If the price or book feed stops for 10 s during a trade: a flashing "DATA LOST, check Polymarket" banner.
+- **Your fills:** optional public wallet address (stored only in your browser's localStorage, never in this code). The page reads Polymarket's public activity feed every 5 s for the call's token and shows "Not filled", "Partly filled: X of Y shares" or "Filled", with your real average price and shares, and "Cancel order, don't chase" when unfilled and the price is past max entry. Polymarket caches that feed ~15 s; the delay is shown under Settings. "I entered" / "I sold" buttons are the manual backup (price and shares only). The page never asks for a private key, seed phrase or password.
+- **Records:** paper-with-model, paper-against-model (labelled "Against main model, paper only") and real trades are kept separately: trades, win rate, average net win, average net loss, P&L after fees, worst losing streak.
+- **Not tested.** No public source keeps historical Polymarket order books, so scalps could not be replay-tested and every scalp is labelled "Unproven, paper only". The page now records both books (top 10 levels, about once a second, kept 3 days in IndexedDB; export under Settings) for a future replay with a 600 ms delay. No fills are invented. If paper scalps that agree with the model are losing after 50 trades, scalp calls switch off and the card says so.
 
 ## History and honesty
 

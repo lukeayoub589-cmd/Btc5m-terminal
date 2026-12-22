@@ -29,6 +29,8 @@
     },
   };
 
+  const isBlocking = g => !g.ok && !g.info && !g.na;
+
   const FACTOR_LABELS = {
     htf: 'HTF trend (15m + 1h)',
     str: 'Market structure',
@@ -303,23 +305,24 @@
 
     // --- hard no-trade zones ------------------------------------------------
     const gates = [];
-    const gate = (id, label, ok, detail) => gates.push({ id, label, ok, detail });
+    // fail: the plain-words reason shown when it blocks; info: shown for context only, never blocks or counts as a pass.
+    const gate = (id, label, ok, detail, fail, info) => gates.push({ id, label, ok, detail, fail: fail || label, info: !!info });
     const ageSec = (now - (d.priceTime || now)) / 1000;
-    gate('fresh', 'Live data fresh', ageSec < 25 && !d.demoStale, ageSec < 25 ? `${Math.max(0, ageSec).toFixed(0)}s old` : `${ageSec.toFixed(0)}s old: stale feed`);
+    gate('fresh', 'Live data fresh', ageSec < 25 && !d.demoStale, ageSec < 25 ? `${Math.max(0, ageSec).toFixed(0)}s old` : `${ageSec.toFixed(0)}s old: stale feed`, `Price data is ${ageSec.toFixed(0)} seconds old`);
     const atrRank = I.pctRank(a5.slice(-100), A5);
     // Info only since Dec 22: on Nov 20–Dec 20 official results, calls this blocked hit 64.6% (only blocker)
     // vs 64.8% for calls that passed every filter, so it removed good calls without improving accuracy.
-    gate('vol_floor', 'Volatility (info only)', true, `ATR5 ${fmt(A5)} (${(atrRank * 100).toFixed(0)}th pct)${atrRank < 0.15 ? ' · quiet market' : ''}`);
+    gate('vol_floor', 'Volatility', true, `ATR5 ${fmt(A5)} (${(atrRank * 100).toFixed(0)}th pct)${atrRank < 0.15 ? ' · quiet market' : ''}`, null, true);
     const shock = Math.max(...m1.slice(-2).map(x => x.h - x.l)) / A1;
-    gate('shock', 'No shock candle', shock < 3.5, `last 1m range ${shock.toFixed(1)}× ATR1`);
-    gate('htf_conflict', '15m/1h not opposing', !htfOpposed, `HTF ${f.htf >= 0 ? '+' : ''}${f.htf.toFixed(2)}${htfAligned ? ' (aligned)' : ''}`);
-    gate('timing', 'Inside entry window', win.elapsed <= M.entryUntil, `${fmtClock(win.elapsed)} / entries until ${fmtClock(M.entryUntil)}`);
+    gate('shock', 'No shock candle', shock < 3.5, `last 1m range ${shock.toFixed(1)}× ATR1`, `Shock candle: last minute moved ${shock.toFixed(1)}× its normal range`);
+    gate('htf_conflict', '15m/1h not opposing', !htfOpposed, `HTF ${f.htf >= 0 ? '+' : ''}${f.htf.toFixed(2)}${htfAligned ? ' (aligned)' : ''}`, `15m/1h trend points the other way (${f.htf >= 0 ? '+' : ''}${f.htf.toFixed(2)})`);
+    gate('timing', 'Inside entry window', win.elapsed <= M.entryUntil, `${fmtClock(win.elapsed)} / entries until ${fmtClock(M.entryUntil)}`, `Entry window closed (${fmtClock(win.elapsed)} in, entries until ${fmtClock(M.entryUntil)})`);
     const dist = windowOpen ? refPrice - windowOpen : 0;
     // Wider when the Binance−Chainlink basis has been unstable (d.basisMad = median abs deviation, $).
     // plus the uncertainty of an estimated price to beat (ref.err) when the official one isn't out yet.
     const closeBand = (Math.max(12, 0.15 * A5, 2.5 * (d.basisMad || 0)) + (ref && ref.err ? 2 * ref.err : 0)) * (win.remaining < 90 ? 1.5 : 1);
     const tooClose = windowOpen && win.elapsed > 60 && Math.abs(dist) < closeBand;
-    gate('basis', 'Clear of price to beat', !tooClose, windowOpen ? `${dist >= 0 ? '+' : ''}${fmt(dist)} vs open` : 'open unknown');
+    gate('basis', 'Clear of price to beat', !tooClose, windowOpen ? `${dist >= 0 ? '+' : ''}${fmt(dist)} vs open` : 'open unknown', `Too close to price to beat: $${Math.abs(dist || 0).toFixed(0)} (needs $${closeBand.toFixed(0)})`);
     let blocker = null;
     if (dir !== 0) {
       const AA = modeKey === 'scalp' ? A1 : A5;
@@ -332,15 +335,15 @@
       var opposing = nearest || null; // nearest opposing zone, drawn on the chart whether or not it blocks
     }
     // Info only since Dec 22: calls blocked only by an opposing zone hit 67.1% on held-out official results.
-    gate('blocker', 'Room to move (info only)', true, blocker ? `opposing zone close: ${fmt(blocker.lo)}–${fmt(blocker.hi)}` : 'no opposing zone close');
+    gate('blocker', 'Room to move', true, blocker ? `opposing zone close: ${fmt(blocker.lo)}–${fmt(blocker.hi)}` : 'no opposing zone close', null, true);
     const rng = m5.slice(-12), rh = Math.max(...rng.map(x => x.h)), rl = Math.min(...rng.map(x => x.l));
     const pos = (price - rl) / Math.max(rh - rl, 1e-9);
     const chop = pos > 0.35 && pos < 0.65 && !trigger && mEdge < EDGE.A;
-    gate('chop', 'Not mid-range chop', !chop, `price at ${(pos * 100).toFixed(0)}% of 1h range`);
+    gate('chop', 'Not mid-range chop', !chop, `price at ${(pos * 100).toFixed(0)}% of 1h range`, `Price stuck mid-range (${(pos * 100).toFixed(0)}% of the 1h range, no trigger)`);
     const exhausted = (dir > 0 && r1 > 80) || (dir < 0 && r1 < 20);
-    gate('exhaustion', 'Not overextended', !exhausted, `1m RSI ${r1.toFixed(0)}`);
+    gate('exhaustion', 'Not overextended', !exhausted, `1m RSI ${r1.toFixed(0)}`, `Overextended (1m RSI ${r1.toFixed(0)})`);
 
-    const blocked = gates.filter(g => !g.ok);
+    const blocked = gates.filter(isBlocking);
     const actionable = dir !== 0 && blocked.length === 0 && isHighGrade(grade);
     const bias = actionable ? (dir > 0 ? 'UP' : 'DOWN') : 'NEUTRAL';
 
@@ -354,6 +357,7 @@
       t: now, demo: !!d.demo, mode: modeKey, price, window: { ...win, open: windowOpen, bnOpen, openSrc: ref ? (ref.src || 'chainlink') : 'binance', openErr: ref ? ref.err || 0 : null, basis: ref ? price - ref.price : 0, dist },
       factors: keys.map(k => ({ key: k, label: FACTOR_LABELS[k], value: f[k], vote: M.weights[k] ? vote[k] : 0, weight: M.weights[k], note: notes[k] })),
       score: S, dir, lean: dir > 0 ? 'UP' : dir < 0 ? 'DOWN' : 'FLAT', bias, actionable,
+      sigSec, zShift: dir * (pWinOpen - 0.5) * 2.5066,
       grade, gradeWhy, conf: Math.round(conf), pUp, pOpen, pWinOpen, mEdge, calib, blocker, opposing: typeof opposing === 'undefined' ? null : opposing, agree, strongOpp, htfAligned, trigger,
       gates, blocked, invalidation: lv.inv, invalidationWhy: lv.invWhy, target: lv.tgt, targetWhy: lv.tgtWhy,
       atr: { m1: A1, m5: A5, m15: A15 }, rsi1: r1, sigSec,
@@ -368,12 +372,20 @@
   function applyEdge(ev, q, minEdge) {
     // Without a price to beat yet, fall back to the model's open-time win chance (never skip the gate).
     const pWin = ev.dir === 0 ? null : ev.pUp != null ? (ev.dir > 0 ? ev.pUp : 1 - ev.pUp) : ev.pWinOpen ?? null;
-    if (ev.dir !== 0 && pWin == null) { ev.gates = ev.gates.filter(g => g.id !== 'edge'); ev.gates.push({ id: 'edge', label: 'Beats odds after fee', ok: false, detail: 'no win estimate yet' }); ev.blocked = ev.gates.filter(g => !g.ok); ev.actionable = false; ev.bias = 'NEUTRAL'; ev.edge = null; return ev; }
-    let ok = true, detail = 'no directional lean';
+    if (ev.dir !== 0 && pWin == null) { ev.gates = ev.gates.filter(g => g.id !== 'edge'); ev.gates.push({ id: 'edge', label: 'Beats odds after fee', ok: false, detail: 'no win estimate yet', fail: 'No win estimate yet' }); ev.blocked = ev.gates.filter(isBlocking); ev.actionable = false; ev.bias = 'NEUTRAL'; ev.edge = null; return ev; }
+    if (ev.dir === 0) {
+      // No lean: there is no side to price, so this check doesn't apply (shown as N/A, never as a pass).
+      ev.edge = null;
+      ev.gates = ev.gates.filter(g => g.id !== 'edge');
+      ev.gates.push({ id: 'edge', label: 'Beats odds after fee', ok: true, na: true, detail: 'N/A: no directional lean' });
+      ev.blocked = ev.gates.filter(isBlocking); ev.actionable = false; ev.bias = 'NEUTRAL';
+      return ev;
+    }
+    let ok = true, detail = '', fail = '';
     ev.edge = null;
     if (pWin != null) {
-      if (!q) { ok = false; detail = 'no Polymarket odds: enter the UP price manually'; }
-      else if (q.price < 0.05 || q.price > 0.95) { ok = false; detail = `side priced ${(100 * q.price).toFixed(1)}¢: market has all but settled`; }
+      if (!q) { ok = false; detail = 'no Polymarket odds: enter the UP price manually'; fail = 'No Polymarket prices'; }
+      else if (q.price < 0.05 || q.price > 0.95) { ok = false; detail = `side priced ${(100 * q.price).toFixed(1)}¢: market has all but settled`; fail = `Market has all but settled (${(100 * q.price).toFixed(0)}¢)`; }
       else {
         const edge = pWin - q.cost;
         // An "edge" over 15¢ means the market strongly disagrees. Polymarket traders see the live Chainlink
@@ -384,11 +396,13 @@
         ev.edge = { pWin, price: q.price, ask: q.ask ?? q.price, fee: q.fee, cost: q.cost, edge, src: q.src || 'live', depth: q.depth };
         detail = disagree ? `market strongly disagrees (prices this side at ${(100 * q.price).toFixed(0)}¢ vs our ${(100 * pWin).toFixed(0)}%)`
           : `win ${(100 * pWin).toFixed(1)}% vs cost ${(100 * q.cost).toFixed(1)}¢ → ${edge >= 0 ? '+' : '−'}${Math.abs(100 * edge).toFixed(1)}¢${ok ? '' : ` (need +${(100 * minEdge).toFixed(1)}¢)`}`;
+        fail = disagree ? `Market strongly disagrees: prices our side at ${(100 * q.price).toFixed(0)}¢ vs our ${(100 * pWin).toFixed(0)}%`
+          : `Too expensive: ${(100 * q.cost).toFixed(1)}¢ with fee vs ${(100 * pWin).toFixed(1)}% win chance`;
       }
     }
     ev.gates = ev.gates.filter(g => g.id !== 'edge');
-    ev.gates.push({ id: 'edge', label: 'Beats odds after fee', ok, detail });
-    ev.blocked = ev.gates.filter(g => !g.ok);
+    ev.gates.push({ id: 'edge', label: 'Beats odds after fee', ok, detail, fail });
+    ev.blocked = ev.gates.filter(isBlocking);
     ev.actionable = ev.dir !== 0 && ev.blocked.length === 0 && isHighGrade(ev.grade);
     ev.bias = ev.actionable ? (ev.dir > 0 ? 'UP' : 'DOWN') : 'NEUTRAL';
     return ev;
@@ -460,7 +474,7 @@
     if (bo.s >= 1) add(1, '1m OB bounce', bo.zone.lo - 0.1 * A1, nextHigh, `block ${fmt(bo.zone.lo)}–${fmt(bo.zone.hi)}`);
     const so = zoneReaction(ob1.bear, -1, m1, price, A1);
     if (so.s >= 1) add(-1, '1m OB rejection', so.zone.hi + 0.1 * A1, nextLow, `block ${fmt(so.zone.lo)}–${fmt(so.zone.hi)}`);
-    return out.filter(s => s.rr >= 0.8 && s.rr <= 8).sort((a, b) => (b.aligned - a.aligned) || (b.rr - a.rr)).slice(0, 4);
+    return out.filter(s => s.rr > 0 && s.rr <= 8).sort((a, b) => (b.aligned - a.aligned) || (b.rr - a.rr)).slice(0, 4);
   }
 
   // --- formatting helpers used in notes -------------------------------------
@@ -509,9 +523,13 @@
 
     function step(ev, now) {
       const events = [];
+      // A pre-open call becomes the live call the moment its window opens.
+      const pend = st.history.find(h => h.status === 'pending' && h.wStart === ev.window.start && !!h.demo === !!ev.demo);
+      if (pend && (!st.active || st.active.status !== 'live')) { pend.status = 'live'; st.active = pend; events.push('opened'); }
+      for (const h of st.history) if (h.status === 'pending' && now >= h.wStart + W * 1000) { h.status = 'expired'; h.endReason = 'window closed'; h.endT = now; }
       const a = st.active;
       if (a) {
-        const age = (now - a.t) / 1000;
+        const age = (now - Math.max(a.t, a.wStart)) / 1000; // a pre-open call's clock starts at the open
         if (a.status === 'live') {
           const crossed = a.dir > 0 ? ev.price <= a.inv : ev.price >= a.inv;
           const flipped = ev.dir === -a.dir && Math.abs(ev.score) >= 35;
@@ -539,6 +557,9 @@
             conf: ev.conf, pUp: ev.pUp, price: ev.price, open: ev.window.open, inv: ev.invalidation,
             tgt: ev.target, trigger: ev.trigger, status: 'live', reconfirms: 0, result: null, demo: ev.demo,
             openSrc: ev.window.openSrc, elapsed: Math.round(ev.window.elapsed),
+            // Entry time relative to the open (s). Tested on real trade prices: the edge is before the open and
+            // gone after it, so any in-window call is marked late.
+            entryRel: Math.round((now - ev.window.start) / 1000), late: now > ev.window.start + 1000,
             // Odds at issue: what this side cost on Polymarket (price + taker fee) and the edge we saw.
             pWin: ev.edge ? ev.edge.pWin : null, mktPx: ev.edge ? ev.edge.price : null, fee: ev.edge ? ev.edge.fee : null,
             cost: ev.edge ? ev.edge.cost : null, edge: ev.edge ? ev.edge.edge : null, oddsSrc: ev.edge ? ev.edge.src : null,
@@ -554,6 +575,14 @@
         }
       }
       return events;
+    }
+
+    // Pre-open call for the next window (made in its last 20 s from the preview). Counts toward that window's cap.
+    function issuePre(sig) {
+      if (st.history.some(h => h.wStart === sig.wStart && !!h.demo === !!sig.demo)) return false;
+      st.history.push({ reconfirms: 0, result: null, ...sig, status: 'pending', late: false });
+      if (st.history.length > CAP) st.history = st.history.slice(-CAP);
+      return true;
     }
 
     // Fast path for live ticks between evaluations: only checks the invalidation level.
@@ -599,8 +628,8 @@
       return changed;
     }
 
-    function stats(demo) {
-      const done = st.history.filter(h => (h.result === 'win' || h.result === 'loss') && !!h.demo === !!demo);
+    function stats(demo, mode, since) {
+      const done = st.history.filter(h => (h.result === 'win' || h.result === 'loss') && !!h.demo === !!demo && (!mode || (h.mode || 'standard') === mode) && (!since || h.t >= since));
       const by = {};
       for (const h of done) { const g = h.grade; by[g] = by[g] || { w: 0, n: 0 }; by[g].n++; if (h.result === 'win') by[g].w++; }
       const w = done.filter(h => h.result === 'win').length;
@@ -618,7 +647,7 @@
       return { n: done.length, w, rate: done.length ? w / done.length : null, by, priced: priced.length, pnlPerUsd, roi: priced.length ? pnlPerUsd / priced.length : null, lagged: lagged.length, lagPerUsd, avgCost, avgEdge, cmp: cmp.length, disagree, src };
     }
 
-    return { state: st, step, tick, resolve, stats, decay };
+    return { state: st, step, tick, resolve, stats, decay, issuePre };
   }
 
   root.ENGINE = { MODEL, MODES, GRADES, evaluate, applyEdge, decay, createManager, windowInfo, fmt, fmtClock };
