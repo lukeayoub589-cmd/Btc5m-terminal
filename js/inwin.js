@@ -108,6 +108,13 @@
     return { s, x, mu, pUp: 1 / (1 + Math.exp(-lin)), btc: pc, open: p0, sig, t: now };
   }
 
+  // How often past calls actually won, by the model's chance at the call. Both test periods (Aug 20-Oct 17 2026,
+  // 4,353 calls; research/inwindow/README.md). At a call the model runs about 6 points high: calls are picked
+  // where it disagrees most with the market, and that's where it is most often wrong. Shown on the card only;
+  // it doesn't change when the page calls or the max price.
+  const PAST = [[0.80, 0.723, 1214], [0.85, 0.751, 1335], [0.90, 0.812, 1173], [1.01, 0.865, 631]];
+  function pastWon(pSide) { const b = PAST.find(x => pSide < x[0]) || PAST[PAST.length - 1]; return { won: b[1], n: b[2] }; }
+
   // Highest price worth paying for a side: price + fee <= chance - 2 points.
   function maxPrice(pSide, r) {
     const T = pSide - 0.02; if (T <= 0) return null;
@@ -184,5 +191,5 @@
     return [head, ...rows].join('\n');
   }
 
-  root.INWIN = { MODEL, CHECKS, state, addMid, klines, features, decide, maxPrice, issue, forWindow, settle, stats, csv, save, feePer, PAPER_TARGET };
+  root.INWIN = { MODEL, CHECKS, state, addMid, klines, features, decide, maxPrice, pastWon, issue, forWindow, settle, stats, csv, save, feePer, PAPER_TARGET };
 })(window);

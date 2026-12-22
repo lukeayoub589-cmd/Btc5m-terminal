@@ -58,7 +58,7 @@ The window card shows BTC, the price to beat and the distance on Polymarket's Ch
 
 ## Alerts (current calls)
 
-The bell button turns alerts on (it asks for notification permission and unlocks audio). Each in-window call ("BTC 5m: UP now", with the model's chance, Polymarket's price, the max price and time left) and each before-open call ("BTC 5m: next window UP", with the max price) plays the bird "tweet" tone, shows a browser notification, vibrates phones and changes the tab title. On a computer this works with the page in a background tab (a small worker keeps the 10-second checks on time even when the browser slows the page's own timers). Phones pause background tabs, so on a phone alerts only arrive while the page is on screen.
+The bell button turns alerts on (it asks for notification permission and unlocks audio). Each in-window call ("BTC 5m: UP now", with the model's chance, Polymarket's price, the max price and time left) and each before-open call ("BTC 5m: next window UP", with the max price) plays the bird "tweet" tone, shows a browser notification, vibrates phones and changes the tab title. On a computer this works with the page in a background tab (a small worker keeps the 10-second checks on time even when the browser slows the page's own timers). Phones pause background tabs, so on a phone alerts only arrive while the page is on screen. While alerts are on, the page asks the phone to keep the screen on (Screen Wake Lock; iPhone Safari 16.4+, Home Screen app iOS 18.4+). Browsers only allow sound after a tap on the page, and a reload (auto-updates too) resets that; the bell then reads "Tap for sound" until any tap. On iPhone the alert briefly switches the page's audio type to "playback" (iOS 17+) so the ring/silent switch doesn't mute it; that pauses other audio for about 1.5 s. Not yet tried on a real iPhone. Locked-phone alerts would need a push server, which a GitHub Pages site doesn't have.
 
 ## Older model: live log, P&L and alerts (still logged in the background, not shown on the card)
 
@@ -120,7 +120,7 @@ Weekly hit rate with the new filters: 65%, 62%, 64%, 69%, 69%. These counts are 
 
 ## Price to beat
 
-Polymarket's official price to beat (a Chainlink 60 s average ending at the open) appears on Gamma 1–5 minutes after the open. Until then the page estimates it: Binance 1 s closes averaged over the same 60 s, minus the median gap between that average and the official value over the last 20 windows. On 40 recent windows: median error $1.80, 90% within $3.40, worst $6.20; labelled "est. ±$5". Calls are blocked until either value is available, and results never settle on an estimate.
+Polymarket's official price to beat (a Chainlink 60 s average ending at the open) appears on Gamma about 37 s after the open (Dec 22 checks; it used to take 1–5 minutes). Until then the page estimates it: Binance 1 s closes averaged over the same 60 s, minus the median gap between that average and the official value over the last 20 windows. On 40 recent windows: median error $1.80, 90% within $3.40, worst $6.20; labelled "est. ±$5". Calls are blocked until either value is available, and results never settle on an estimate.
 
 ## Results against official Polymarket results
 
@@ -219,3 +219,12 @@ Run `sh tools/bump.sh` before each commit. It stamps a new build id into `index.
 - `python research/fit_model.py rows_may_nov.json rows_nov_dec.json --outcomes out1.json out2.json --train-until 2026-10` refits the direction model (paste b0/w into `MODEL` in engine.js) and prints held-out and walk-forward accuracy. `python research/market_check.py rows.json outcomes.json` prices the calls against Polymarket's history (needs `data-api.polymarket.com`; about 2 weeks of history is kept).
 - `node research/oos_dump.js oos.json standard rows.json` evaluates the engine at every window open (with the model inputs); `node research/oos_report.js rows.json` summarises it against Binance; `node research/score_official.js rows.json outcomes.json oos.json` scores it against official results and measures Binance disagreement and basis.
 - `node research/replay.js real.json standard|scalp` runs the full engine with the signal manager; `node research/window_open.js standard 0` shows the effect of each filter.
+
+### Accuracy check against Polymarket (Dec 22, 7:40–8:00 PM UTC)
+A phone-sized browser on the live code was read every 2 s for 4 windows, next to Polymarket's own numbers (crypto-price API for the official open/close, CLOB order books):
+- Price to beat: official value shown from about 37 s after the open, matching to the cent. The estimate before that was $4.6–6.2 low (2 windows).
+- "BTC now (Chainlink est.)": $6.5–15 below the official close (3 windows). It's Binance minus the 20-window median gap; Polymarket's live Chainlink feed (PolyBolt) needs API keys, so a public page can't read it. The calls don't use this number.
+- Buy UP/DOWN: same as the book's best ask at the median; up to ~2 s behind when prices moved fast. The book now refreshes every second instead of every 2 s.
+- Timer: within 1 s of the real window time (it rounds up).
+- Win chance at a call: the in-window model's chance is about 6 points too high at calls (83.7% stated vs 77.6% won, 4,353 test calls Aug 20–Oct 17). The card now also shows how often past calls at that level won. Calls, rule and max price are unchanged. The before-open model's chance was close (55.6% stated vs 57.1% won, 424 calls).
+

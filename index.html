@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261222193828">
-<link rel="stylesheet" href="css/styles.css?v=20261222193828">
+<meta name="build" content="20261222200159">
+<link rel="stylesheet" href="css/styles.css?v=20261222200159">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -241,7 +241,9 @@
       </ul></div>
       <div><h3>Price to beat and the basis</h3><ul>
         <li>Polymarket settles on Chainlink BTC/USD. The page shows BTC, the price to beat and the distance on that scale, marked "est." where estimated.</li>
-        <li>Price to beat: Polymarket's official value once published (1–5 min after the open). Until then, a 60 s Binance average before the open minus the usual gap (checked on 40 windows: median error $1.8, max $6.2; shown as ±$5).</li>
+        <li>Price to beat: Polymarket's official value once published (about 37 s after the open in the Dec 22 checks). Until then, a 60 s Binance average before the open minus the usual gap (checked on 40 windows: median error $1.8, max $6.2; shown as ±$5).</li>
+        <li>Settlement is the 60 s Chainlink average from 4:00 to 5:00, so in the last minute the distance on the card is that average so far (estimated), with the seconds still to come counted at the current price.</li>
+        <li>Checked against Polymarket on Dec 22 (4 windows, 7:40-8:00 PM UTC): the official price to beat matched to the cent; the estimate before it was $4.6-6.2 low; "BTC now" was $6.5-15 below the official close (Polymarket's own live Chainlink feed needs API keys, so the page can't read it); buy prices matched the order book, up to about 2 s behind (now refreshed every second); the timer was within 1 s.</li>
         <li>Binance − Chainlink gap: the median of the last 20 windows. Tested on 8,923 windows against the gap measured at each window's own open: the median predicted the official result better at every point (68.3% vs 66.1% one minute in, 92.2% vs 88.6% at four minutes), so it stays.</li>
         <li>The chart uses Binance prices, so its price-to-beat line is the Binance equivalent.</li>
       </ul></div>
@@ -270,15 +272,15 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261222193828"></script>
-<script src="js/engine.js?v=20261222193828"></script>
-<script src="js/data.js?v=20261222193828"></script>
-<script src="js/preopen.js?v=20261222193828"></script>
-<script src="js/inwin.js?v=20261222193828"></script>
-<script src="js/fade.js?v=20261222193828"></script>
-<script src="js/poly.js?v=20261222193828"></script>
-<script src="js/scalp.js?v=20261222193828"></script>
-<script src="js/ui.js?v=20261222193828"></script>
-<script src="js/app.js?v=20261222193828"></script>
+<script src="js/indicators.js?v=20261222200159"></script>
+<script src="js/engine.js?v=20261222200159"></script>
+<script src="js/data.js?v=20261222200159"></script>
+<script src="js/preopen.js?v=20261222200159"></script>
+<script src="js/inwin.js?v=20261222200159"></script>
+<script src="js/fade.js?v=20261222200159"></script>
+<script src="js/poly.js?v=20261222200159"></script>
+<script src="js/scalp.js?v=20261222200159"></script>
+<script src="js/ui.js?v=20261222200159"></script>
+<script src="js/app.js?v=20261222200159"></script>
 </body>
 </html>

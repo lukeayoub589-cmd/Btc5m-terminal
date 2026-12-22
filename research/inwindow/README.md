@@ -48,3 +48,17 @@ Verdict after the Aug 20–Sep 19 backtest (Dec 22, asked for by Luke): **no edg
   log-loss, not better ROI on the validation weeks; not used.
 - Polymarket's own price by bucket (`calib.py`): sides under 30¢ lose 8–30% at 10–15 s; favourites ≈ break-even.
 - Walk-forward by week (`walk.py`, 8-point rule): +0.6% to +5.2% a week at 1–5 s, about −0.6% at 10–15 s.
+
+## Calibration at calls (Dec 22, report only)
+Over all 10-second checks Aug 20–Sep 19 (199,190 checks), the shipped model is well calibrated (each 10-point bucket within ~1.5 points) and beats Polymarket's own price (log-loss 0.502 vs 0.509). At the moment of a call it isn't: calls are where the model disagrees most with the market, and that's where it's most often wrong.
+
+| Model chance at the call | Calls (Aug 20–Oct 17) | Model said | Won | Typical buy price at 10–15 s |
+|---|---|---|---|---|
+| 70–80% | 1,214 | 76.9% | 72.3% | 71.1¢ |
+| 80–85% | 1,335 | 82.6% | 75.1% | 75.3¢ |
+| 85–90% | 1,173 | 87.3% | 81.2% | 79.6¢ |
+| 90%+ | 631 | 92.4% | 86.5% | 85.5¢ |
+| all | 4,353 | 83.7% | 77.6% | 76.7¢ |
+
+The price you actually get 10–15 s after a call plus the fee is about equal to the real win rate in every bucket: that's the "no edge at hand speed" result seen another way. The page now shows the "won" column on the call card (display only). The max price (model chance − 2 points) is unchanged; a max based on the "won" column would be about 6¢ lower, but choosing it from these same periods would be tuning on test data.
+

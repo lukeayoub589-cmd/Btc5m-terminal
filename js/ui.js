@@ -24,7 +24,7 @@
     const src = w.ptb ? w.ptb.src : null;
     $('openLbl').textContent = src === 'chainlink' ? 'Price to beat (official)' : src === 'polymarket' ? 'Price to beat (Polymarket)' : src === 'estimate' ? `Price to beat (est. ±$${Math.max(1, Math.round(w.ptb.err || 0))})` : src === 'sim' ? 'Price to beat (simulated)' : 'Price to beat (loading…)';
     $('openPx').textContent = w.ptb ? px(w.ptb.v) : '—';
-    $('distLbl').textContent = 'Distance (est.)';
+    $('distLbl').textContent = w.distLbl || 'Distance (est.)';
     $('distPx').textContent = w.dist == null ? '—' : sgn(w.dist);
     const u = w.pUp == null ? 50 : Math.round(w.pUp * 100);
     $('pUpBar').style.flexBasis = `${Math.max(u, 12)}%`; $('pUpBar').textContent = `UP ${u}%`;

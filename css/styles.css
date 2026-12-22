@@ -82,6 +82,8 @@ header.bar {
 .alertBtn { display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); color: var(--mute); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; min-height: 36px; }
 .alertBtn:hover { border-color: var(--line2); color: var(--ink); }
 .alertBtn[aria-pressed="true"] { color: var(--accent); border-color: rgba(110, 168, 255, .6); background: var(--accent-bg); }
+/* Not yellow: yellow, green and red are kept for the call itself. */
+.alertBtn.needs-tap { color: var(--ink); border: 1px dashed rgba(110, 168, 255, .8); background: var(--accent-bg); }
 
 .seg { display: inline-flex; background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; color: var(--mute); font-weight: 600; font-size: 13px; min-height: 34px; }
@@ -383,3 +385,15 @@ details.more[open] > summary h2::before { content: '−'; }
 .rules-body table { width: 100%; table-layout: fixed; font-size: 12px; }
 .rules-body td, .rules-body th { white-space: normal; overflow-wrap: anywhere; padding: 4px 5px; font-family: inherit; vertical-align: top; }
 .rules-body th:first-child, .rules-body td:first-child { width: 38%; }
+
+/* Phones: the call tables keep the columns that decide a call's result (window, call, entry, +600 ms,
+   result, P&L) and drop the rest; Copy CSV still has every column. */
+@media (max-width: 480px) {
+  #inwTbl th:nth-child(1), #inwTbl td:not([colspan]):nth-child(1),
+  #inwTbl th:nth-child(5), #inwTbl td:not([colspan]):nth-child(5),
+  #inwTbl th:nth-child(6), #inwTbl td:not([colspan]):nth-child(6),
+  #fadeTbl th:nth-child(1), #fadeTbl td:not([colspan]):nth-child(1),
+  #fadeTbl th:nth-child(5), #fadeTbl td:not([colspan]):nth-child(5),
+  #fadeTbl th:nth-child(6), #fadeTbl td:not([colspan]):nth-child(6) { display: none; }
+  #inwTbl th, #inwTbl td, #fadeTbl th, #fadeTbl td { padding: 6px 3px; font-size: 11.5px; letter-spacing: -0.2px; }
+}

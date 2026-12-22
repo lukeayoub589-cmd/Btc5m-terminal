@@ -232,11 +232,45 @@
 
   // ---------------------------------------------------------------- alerts
   let actx = null;
-  // Alert tone: a synthesized bird "tweet", two quick chirps sweeping down in pitch. No audio file.
+  // Browsers (iPhone Safari above all) only let a page make sound after a tap on that page. After a reload,
+  // auto-updates included, the sound stays blocked until the next tap, so the first tap anywhere unlocks it
+  // and the Alerts button says when it's still blocked.
+  const soundReady = () => !!actx && actx.state === 'running';
+  function unlockAudio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state !== 'running') actx.resume().then(renderAlertBtn, () => {});
+      const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();
+      src.buffer = b; src.connect(actx.destination); src.start(0);
+      actx.onstatechange = renderAlertBtn;
+    } catch (e) { /* no Web Audio */ }
+    renderAlertBtn();
+  }
+  // (Taps on the Alerts button itself are left to its own handler, so a 'Tap for sound' tap doesn't also switch alerts off.)
+  ['pointerdown', 'touchend', 'keydown'].forEach(t => document.addEventListener(t, e => { if (!soundReady() && !(e.target.closest && e.target.closest('#alertBtn'))) unlockAudio(); }, { capture: true, passive: true }));
+  // iPhone: the default audio type is muted by the ring/silent switch. 'playback' plays through it (iOS 17+),
+  // but it also pauses other audio, so it's set only for the length of the alert.
+  const AS = navigator.audioSession;
+  let asTimer = null;
+  function audioForAlert() {
+    if (!AS) return;
+    try { AS.type = 'playback'; clearTimeout(asTimer); asTimer = setTimeout(() => { try { AS.type = 'auto'; } catch (e) {} }, 1500); } catch (e) {}
+  }
+  // Keep the screen on while alerts are on and the page is in view: phones pause a page when the screen locks,
+  // and a paused page can't check or alert. The browser drops the lock when the page is hidden; it's taken again on return.
+  let wake = null;
+  async function keepAwake() {
+    if (!app.alerts || document.hidden || !('wakeLock' in navigator) || (wake && !wake.released)) return;
+    try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { wake = null; }
+  }
+  function releaseAwake() { try { wake && wake.release(); } catch (e) {} wake = null; }
+  document.addEventListener('visibilitychange', keepAwake);
+  ['pointerdown', 'touchend'].forEach(t => document.addEventListener(t, keepAwake, { capture: true, passive: true }));
   function beep() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
+      audioForAlert();
       const chirp = (t, f0, f1, len) => {
         const o = actx.createOscillator(), g = actx.createGain(), vib = actx.createOscillator(), vg = actx.createGain();
         o.type = 'sine';
@@ -258,18 +292,39 @@
     try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(title, { body, tag: 'btc5m', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; setTimeout(() => n.close(), hold); } } catch (e) {}
     const t0 = document.title; document.title = `● ${title.replace('BTC 5m: ', '')}`; setTimeout(() => { document.title = t0; }, hold);
   }
-  function renderAlertBtn() { $('alertBtn').setAttribute('aria-pressed', String(app.alerts)); $('alertTxt').textContent = app.alerts ? 'Alerts on' : 'Alerts off'; }
+  function renderAlertBtn() {
+    const muted = app.alerts && !soundReady();
+    $('alertBtn').setAttribute('aria-pressed', String(app.alerts));
+    $('alertBtn').classList.toggle('needs-tap', muted);
+    $('alertTxt').textContent = !app.alerts ? 'Alerts off' : muted ? 'Tap for sound' : 'Alerts on';
+  }
   $('alertBtn').addEventListener('click', async () => {
+    if (app.alerts && $('alertBtn').classList.contains('needs-tap')) { unlockAudio(); beep(); keepAwake(); U.toast('Alert sound on'); return; }
     app.alerts = !app.alerts; renderAlertBtn(); persist();
-    if (!app.alerts) return;
-    beep();
+    if (!app.alerts) { releaseAwake(); return; }
+    unlockAudio(); beep(); keepAwake();
     if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
     const np = 'Notification' in window ? Notification.permission : 'unsupported';
-    U.toast(np === 'granted' ? 'Alerts on: sound + notification for calls and scalp exits' : 'Alerts on: sound only (browser notifications are blocked)');
+    const awake = 'wakeLock' in navigator ? ' The screen stays on while this page is open.' : '';
+    U.toast((np === 'granted' ? 'Alerts on: sound + notification for calls.' : 'Alerts on: sound for calls.') + awake + ' Keep this page open: a locked phone pauses it.');
   });
   renderAlertBtn();
 
   // ---------------------------------------------------------------- header price (Chainlink scale)
+  // Polymarket settles on the 60-second average of Chainlink from 4:00 to 5:00, not on the last price. In that
+  // last minute the card averages its Chainlink estimate second by second and counts the seconds still to come
+  // at the current price, so a late wick across the line isn't shown as a flip.
+  const settleAvg = { w: null, secs: new Map() };
+  function distNow(cl, ptb) {
+    if (cl == null || !ptb) return { v: null, lbl: 'Distance (est.)' };
+    const now = feed.now(), w = E.windowInfo(now), el = (now - w.start) / 1000;
+    if (settleAvg.w !== w.start) { settleAvg.w = w.start; settleAvg.secs = new Map(); }
+    if (el < 240 || feed.isDemo()) return { v: cl - ptb.v, lbl: 'Distance (est.)' };
+    settleAvg.secs.set(Math.floor(el), cl);
+    const xs = [...settleAvg.secs.values()], left = Math.max(0, 300 - el);
+    const avg = (xs.reduce((a, b) => a + b, 0) + cl * left) / (xs.length + left);
+    return { v: avg - ptb.v, lbl: 'Distance, 60 s average (est.)' };
+  }
   function renderPrice() {
     const cl = clNow();
     $('px').textContent = cl == null ? '—' : cl.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -280,7 +335,8 @@
     else c.textContent = '';
     // Keep the window card's BTC and distance in step with the header (they used to redraw at different moments).
     if (cl != null) $('clNow').textContent = U.px(cl);
-    if (cl != null && ptb) $('distPx').textContent = U.sgn(cl - ptb.v);
+    const dn = distNow(cl, ptb);
+    if (dn.v != null) { $('distPx').textContent = U.sgn(dn.v); $('distLbl').textContent = dn.lbl; }
   }
   function currentPtb() {
     const now = feed.now(), w = E.windowInfo(now).start;
@@ -298,7 +354,7 @@
     const std = app.mode === 'standard' && !feed.isDemo();
     const pUp = iw ? iw.pUp : std ? mktUp : ev ? ev.pUp : null;
     $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : std ? (mktUp != null ? `Polymarket's price (model checks from 0:10)` : 'waiting for prices') : 'model + current distance + time left';
-    U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: cl != null && ptb ? cl - ptb.v : null, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
+    U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: distNow(cl, ptb).v, distLbl: distNow(cl, ptb).lbl, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
       const k = d.m1.slice(-5), v = k.reduce((s, x) => s + x.v, 0), b = k.reduce((s, x) => s + x.bv, 0);
@@ -482,7 +538,7 @@
           const rec = I.issue({ t: feed.now(), w: w.start, s, dir: call.dir, pSide: call.pSide, mk: call.mk, edge: call.edge, pUp: ev.pUp, ask: q.ask, price: q.price, fee: q.fee, cost: q.cost, max: I.maxPrice(call.pSide, r), btc: ev.btc, stake: app.stake, feeRate: r });
           if (rec) {
             const side = rec.dir > 0 ? 'UP' : 'DOWN';
-            notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
+            notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} (past calls like this won ${pct(I.pastWon(rec.pSide).won)}) vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
             U.toast(`${side} · model ${pct(rec.pSide)} vs ${cents(rec.mk)} · max ${cents(rec.max)}`);
             setTimeout(() => market.refresh(feed.now()).then(() => market.quote(rec.dir)).then(q2 => { if (q2) { rec.lagPx = q2.price; rec.lagCost = q2.cost; I.save(); renderInwRecords(); } }).catch(() => {}), 600);
             // Hand-speed price: the same order about 12 s later (kept only if taken 9-20 s after the call; hidden tabs can delay timers).
@@ -720,13 +776,16 @@
       C.state = rec.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = rec.dir;
       C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
       const chase = q && rec.max != null && q.price > rec.max;
-      C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket's 10-second average ${cents(rec.mk)} plus the fee.`
+      const past = I.pastWon(rec.pSide);
+      C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket's 10-second average ${cents(rec.mk)} plus the fee. In past tests, calls at this level won ${pct(past.won)}.`
         + (pNow != null && pNow < rec.pSide - 0.1 ? ` The model now says ${pct(pNow)}.` : '')
-        + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(rec.max)}.`);
-      C.tags = [`Called at ${clock(rec.s)}`, `Edge ${pts(rec.edge)}`];
+        + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(rec.max)}.`)
+        + (q && q.cost != null ? ` At ${cents(q.price)} plus the fee you need ${pct(q.cost)} wins to break even.` : '');
+      C.tags = [`Called at ${clock(rec.s)}`, `Gap ${pts(rec.edge)}`];
       C.max = rec.max; C.now = q ? q.price : null;
       C.grid = [
         ['Model chance: at call / now', `${pct(rec.pSide)} / ${pct(pNow)}`],
+        ['Past calls at this level won', `${pct(past.won)} of ${past.n.toLocaleString('en-US')}`],
         ['Polymarket 10 s average: at call / now', `${cents(rec.mk)} / ${cents(mkNow)}`],
         ['Buy price + fee: call / +0.6 s / +12 s', `${cents1(rec.cost)} / ${rec.lagCost != null ? cents1(rec.lagCost) : '…'} / ${rec.cost12 != null ? cents1(rec.cost12) : '…'}`],
         ['BTC at the call (Binance)', U.px(rec.btc)],
@@ -963,7 +1022,8 @@
     const nc2 = nextCheck(now);
     $('refreshTxt').textContent = `${Math.ceil(nc2 ? nc2.left : Math.max(0, app.nextAt - now) / 1000)}s`;
   }, 250);
-  setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 2000);
+  // Order book every second while the page is in view (prices here move several cents in 2 s; Polymarket allows 1,500 book requests per 10 s).
+  setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 1000);
 
   // Price fallback: if the trade stream is silent for 4 s, poll the last price over REST every 2 s.
   setInterval(async () => {
