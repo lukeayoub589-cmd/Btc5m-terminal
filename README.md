@@ -38,7 +38,7 @@ js/app.js           15s loop, mode toggle, persistence
 
 - Every call records the side's price, fee, all-in cost, P(win) and edge at the moment it fired. Once settled, P&L is `stake / cost − stake` for a win and `−stake` for a loss (stake set in the settings, default $10). The stats strip shows hit rate vs break-even, P&L and ROI, hit rate by grade, and how many Chainlink-settled calls Binance would have scored differently. Copy CSV exports all of it.
 - **Next-window preview:** in the last 20 s of each window the model runs on the live price as if the minute had closed, and the next window's order book (already listed) is read every 3 s, so you see the likely call, what that side costs right now and the edge, before the open. This is where the edge is: in a live test the side the model picked went from ~50¢ before the open to 73¢ six seconds after it.
-- **Alerts** (bell button): a heads-up chime when the preview shows A/A+ in the last 10 s, then a rising (UP) or falling (DOWN) three-tone chime, a browser notification, a vibration on phones, and the tab title change, for A and A+ calls issued in the first 45 s of a window. Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
+- **Alerts** (bell button): a heads-up chime when the preview shows A/A+ in the last 10 s, then a synthesized bird "tweet" tone, a browser notification, a vibration on phones, and the tab title change, for A and A+ calls issued in the first 45 s of a window. Turning alerts on asks for notification permission and unlocks audio. Browsers only alert while the page is open (it can be in a background tab).
 
 ## Trading logic (v3: trained on Polymarket's official results)
 

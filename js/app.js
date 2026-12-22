@@ -129,23 +129,30 @@
 
   // ---------------------------------------------------------------- alerts (A/A+ calls in the first 45 s)
   let actx = null;
-  function beep(dir) {
+  // Alert tone: a synthesized bird "tweet", two quick chirps that sweep down in pitch, like the classic
+  // phone tweet tone. It's generated in the browser, with no audio file. The same tone plays for UP and DOWN.
+  function beep() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
-      const notes = dir > 0 ? [660, 880, 1100] : [1100, 880, 660];
-      notes.forEach((f, i) => {
-        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.14;
-        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-        o.start(t); o.stop(t + 0.14);
-      });
+      const chirp = (t, f0, f1, len) => {
+        const o = actx.createOscillator(), g = actx.createGain(), vib = actx.createOscillator(), vg = actx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+        vib.frequency.value = 38; vg.gain.value = 140; vib.connect(vg); vg.connect(o.frequency); // warble
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t); vib.start(t); o.stop(t + len + 0.01); vib.stop(t + len + 0.01);
+      };
+      const t = actx.currentTime + 0.02;
+      chirp(t, 4200, 2600, 0.07); chirp(t + 0.09, 4600, 2800, 0.08);
+      chirp(t + 0.30, 4200, 2600, 0.07); chirp(t + 0.39, 4600, 2800, 0.09);
     } catch (e) { /* audio blocked */ }
   }
   function fireAlert(s) {
     if (!app.alerts || !(s.grade === 'A+' || s.grade === 'A') || s.elapsed > 45) return;
     const side = s.dir > 0 ? 'UP' : 'DOWN';
-    beep(s.dir);
+    beep();
     try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
     const body = `Grade ${s.grade} · ${s.conf}% · ${s.cost ? `pay ${(100 * s.cost).toFixed(1)}¢, edge +${(100 * s.edge).toFixed(1)}¢` : 'no odds'} · ${Math.max(0, 45 - s.elapsed)}s of entry window left${s.demo ? ' (simulated)' : ''}`;
     try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(`BTC 5m: ${side}`, { body, tag: 'btc5m', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; setTimeout(() => n.close(), 45000); } } catch (e) {}
@@ -155,7 +162,7 @@
   $('alertBtn').addEventListener('click', async () => {
     app.alerts = !app.alerts; renderAlertBtn(); persist();
     if (!app.alerts) return;
-    beep(1); // also unlocks audio on this user gesture
+    beep(); // also unlocks audio on this user gesture
     if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
     const np = 'Notification' in window ? Notification.permission : 'unsupported';
     U.toast(np === 'granted' ? 'Alerts on: sound + browser notification for A/A+ calls in the first 45s' : 'Alerts on: sound only (browser notifications are blocked)');
@@ -295,7 +302,7 @@
       app.peeking = true;
       market.peek(w.end).then(q => { if (q) app.nextQ = { ...q, w: w.end, t: feed.now() }; }).catch(() => {}).finally(() => { app.peeking = false; });
     }
-    if (hi && app.alerts && w.remaining <= 10 && warned !== w.end) { warned = w.end; beep(ev.dir); }
+    if (hi && app.alerts && w.remaining <= 10 && warned !== w.end) { warned = w.end; beep(); }
   }, 1000);
   // Keep the odds panel live between evaluations (book every 5 s while the tab is visible).
   setInterval(() => { if (!feed.isDemo() && !document.hidden) market.refresh(feed.now()); else renderMarket(); }, 5000);
