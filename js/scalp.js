@@ -57,6 +57,7 @@
     const { now, win, ev } = ctx;
     if (!ev || !ev.scalps || !ev.scalps.length) return { wait: 'No 1m setup right now (sweep, gap retest or block reaction)' };
     if (!ctx.ptb) return { wait: 'Price to beat not loaded yet' };
+    if (!Number.isFinite(ctx.price)) return { wait: 'Waiting for the live BTC price' };
     if (!ctx.demo && (ctx.tradeAge > 5 || ctx.bookAge > 5)) return { wait: `Data too old for a scalp (trade ${ctx.tradeAge.toFixed(0)}s, book ${ctx.bookAge.toFixed(0)}s)` };
     const exitBy = Math.min(now + RULES.holdFor, win.end - RULES.exitBeforeEnd);
     if (exitBy - now < RULES.minExitWindow) return { wait: 'Not enough time left in this window to exit' };
@@ -164,7 +165,8 @@
       const lost = !t.demo && (over || ctx.tradeAge > RULES.maxStale || ctx.bookAge > RULES.maxStale || !b);
       const sell = b ? P.sellPrice(b.bids, t.sharesLeft) ?? b.bid : null;
       const net = sell == null ? null : t.sharesLeft * (sell - fee(sell, t.plan.fee)) - t.sharesLeft * (t.entry.px + t.entry.fee);
-      const btcStop = t.dir > 0 ? ctx.price <= t.plan.invBtc : ctx.price >= t.plan.invBtc;
+      // No live BTC price yet (e.g. right after a reload) means no BTC-based stop, never a false one.
+      const btcStop = Number.isFinite(ctx.price) && (t.dir > 0 ? ctx.price <= t.plan.invBtc : ctx.price >= t.plan.invBtc);
       let state = 'HOLD';
       if (sell != null && (sell <= t.plan.stop || btcStop)) state = 'STOP';
       else if (sell != null && sell >= t.plan.tp) state = 'TAKE PROFIT';
