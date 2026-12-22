@@ -687,10 +687,13 @@
   const pts = x => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(1)} pts`;
   // The model's latest read of the current window next to Polymarket's price. Not a call: a call needs the
   // model's chance for a side to beat Polymarket's price plus the fee by 15 points (side priced 55-85c) at a 10-second check.
+  // The model needs 10 s of Polymarket prices; right after the page opens there are none yet. That isn't a data fault.
+  const OPENED = Date.now();
+  const justOpened = ev => /no Polymarket price/.test(ev.err || '') && Date.now() - OPENED < 25000;
   function leanFor(w) {
     const ev = app.inw && app.inw.w === w.start ? app.inw : null;
     if (!ev) return w.elapsed < 10 ? '' : 'Model: waiting for its first check';
-    if (ev.err) return `Model: last check skipped (${ev.err})`;
+    if (ev.err) return justOpened(ev) ? 'Model: collecting Polymarket prices (page just opened)' : `Model: last check skipped (${ev.err})`;
     const dir = ev.pUp >= 0.5 ? 1 : -1, side = dir > 0 ? 'UP' : 'DOWN';
     return `Model ${side} ${pct(dir > 0 ? ev.pUp : 1 - ev.pUp)} · Polymarket ${side} ${cents(dir > 0 ? ev.mu : 1 - ev.mu)} · as of ${clock(ev.s)}`;
   }
@@ -725,7 +728,7 @@
     if (el < 10) C.why = 'The first check is at 0:10, then every 10 seconds to 4:40.';
     else if (el >= 281) C.why = 'No call this window. The next window\'s first check is at 0:10.';
     else if (!ev) C.why = 'Waiting for the next check.';
-    else if (ev.err) C.why = `The ${clock(ev.s)} check was skipped: ${ev.err}.`;
+    else if (ev.err) C.why = justOpened(ev) ? 'Collecting Polymarket prices: the page just opened, so the first check needs 10 s of prices.' : `The ${clock(ev.s)} check was skipped: ${ev.err}.`;
     else if (ev.why) C.why = `No call: ${ev.why}.`;
     else if (ev.best) {
       const b = ev.best, side = b.dir > 0 ? 'UP' : 'DOWN';
@@ -1029,17 +1032,22 @@
       const j = await r.json();
       if (j.v && j.v !== BUILD && sessionStorage.getItem('btc5m.reloadedFor') !== j.v) pendingUpdate = j.v;
     } catch (e) { /* offline */ }
-    if (pendingUpdate) {
-      const w = E.windowInfo(feed.now()), live = (mgr.state.active && mgr.state.active.status === 'live') || S.openTrades().length;
-      if (!live || (w.elapsed > 60 && w.remaining > 45)) {
-        U.toast('New version published. Updating…');
-        persist();
-        sessionStorage.setItem('btc5m.reloadedFor', pendingUpdate);
-        setTimeout(() => location.reload(), 1500);
-      }
-    }
   }
-  setInterval(checkUpdate, 60e3); setTimeout(checkUpdate, 5000);
+  // Reload only at 4:42-4:55 of a window: after the last in-window check (4:40) and after any before-open call
+  // (made at 3:00 or 4:00) has had its +600 ms and +12 s prices taken, so a reload never cuts a check or a call short.
+  // Checked every 2 s (the minute-long version check alone would land on the same second of every window).
+  let reloading = false;
+  function applyUpdate() {
+    if (!pendingUpdate || reloading) return;
+    const w = E.windowInfo(feed.now()), scalping = S.openTrades().length > 0;
+    if (scalping || w.elapsed < 282 || w.elapsed > 295) return;
+    reloading = true;
+    U.toast('New version published. Updating…');
+    persist();
+    sessionStorage.setItem('btc5m.reloadedFor', pendingUpdate);
+    setTimeout(() => location.reload(), 1500);
+  }
+  setInterval(checkUpdate, 60e3); setTimeout(checkUpdate, 5000); setInterval(applyUpdate, 2000);
 
   // ---------------------------------------------------------------- boot
   document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tf === app.tf)));

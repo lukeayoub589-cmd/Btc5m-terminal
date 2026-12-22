@@ -202,7 +202,7 @@ Scalps buy one side's shares at the ask and sell them back at the bid before the
 
 ## Publishing updates
 
-Run `sh tools/bump.sh` before each commit. It stamps a new build id into `index.html` (asset `?v=` params) and `version.json`. Open pages check `version.json` every minute and reload themselves (once per version; after the entry window if a call is live). Push to both `main` and `gh-pages`.
+Run `sh tools/bump.sh` before each commit. It stamps a new build id into `index.html` (asset `?v=` params) and `version.json`. Open pages check `version.json` every minute and reload themselves once per version, only at 4:42-4:55 of a window (after the last in-window check and after any before-open call has been priced), so updates apply within about 5 minutes. Push to both `main` and `gh-pages`.
 
 ## Re-running the research
 
