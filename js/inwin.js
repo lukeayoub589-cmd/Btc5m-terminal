@@ -38,7 +38,15 @@
     const m = [];
     if (up && up.bid != null && up.ask != null) m.push((up.bid + up.ask) / 2);
     if (dn && dn.bid != null && dn.ask != null) m.push(1 - (dn.bid + dn.ask) / 2);
-    return m.length ? m.reduce((a, b) => a + b, 0) / m.length : null;
+    if (m.length) return m.reduce((a, b) => a + b, 0) / m.length;
+    // A nearly settled market (99c / 1c) often has one side of the book empty. Use the one-sided quote only at those
+    // extremes (no call is possible there), so the page says "all but settled" instead of "no Polymarket price".
+    const one = [];
+    if (up && up.ask == null && up.bid != null && up.bid >= 0.96) one.push((up.bid + 1) / 2);
+    if (up && up.bid == null && up.ask != null && up.ask <= 0.04) one.push(up.ask / 2);
+    if (dn && dn.ask == null && dn.bid != null && dn.bid >= 0.96) one.push(1 - (dn.bid + 1) / 2);
+    if (dn && dn.bid == null && dn.ask != null && dn.ask <= 0.04) one.push(1 - dn.ask / 2);
+    return one.length ? one.reduce((a, b) => a + b, 0) / one.length : null;
   }
   function addMid(wStart, up, dn, t) {
     const mid = upMid(up, dn); if (mid == null || !Number.isFinite(mid)) return;

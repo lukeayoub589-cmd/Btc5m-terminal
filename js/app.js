@@ -571,6 +571,9 @@
       txt = isNext
         ? `Next window ${U.hhmm(rec.w)}: before-open call, unproven. Model ${pct(rec.pSide)}. Buy before the open at or under ${cents(rec.max)}${q ? ` (now ${cents(q.price)}${q.price > rec.max ? ', too high: skip' : ''})` : ''}. Opens in ${clock(w.remaining)}.`
         : `This window's before-open call (unproven): ${side} at ${rec.cost != null ? cents1(rec.cost) : '—'} incl. fee, made ${rec.lead}:00 before the open. Settles in ${clock(w.remaining)}.`;
+      // Two models can disagree on the same window: say which is newer instead of leaving two opposite calls unexplained.
+      const iw = !isNext ? I.forWindow(w.start, false) : null;
+      if (iw && iw.dir !== rec.dir) txt += ` The in-window call (${iw.dir > 0 ? 'UP' : 'DOWN'}, made at ${clock(iw.s)}) is newer and uses Polymarket's live price.`;
     } else if (w.remaining <= 125) {
       const f = app.fade && app.fade.w === w.end ? app.fade : null;
       if (!f) txt = w.remaining > 120 ? `Before-open check for the ${U.hhmm(w.end)} window in ${clock(w.remaining - 120)}.` : `Before-open check for the ${U.hhmm(w.end)} window: waiting for Binance's 1-minute bar.`;
