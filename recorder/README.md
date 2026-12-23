@@ -23,7 +23,7 @@ node report.js live DATA_FOLDER --csv live.csv
 ## Timing rules
 - Every price comes from after the call existed. Live: the book is asked for again after the call, 600 ms later and 12 s later; each price keeps the time the request left and the time the answer came.
 - Rebuilt: the call is treated as made 2 s after the check, later than the live page makes it. "fast" is the first taker buy of that side from 1 s after the call, "hand" from 12 s after.
-- Rebuilt prices look slightly too good. Against the real ask for $10 in the live order book at the same moments (Dec 23 2026, 3 windows, 05:10-05:25 UTC, 110 moments), the 12 s price averaged 0.9c lower (standard error about 0.4c, more in truth because moments in one window move together) and the 1 s price 0.6c lower. Take about 1c off any thin edge.
+- Rebuilt prices look slightly too good. Against the real ask for $10 in the live order book at the same moments (Dec 23 2026, 3 windows, 05:10-05:25 UTC, 110 moments), the 12 s price averaged 0.9c lower (standard error about 0.4c, more in truth because moments in one window move together) and the 1 s price 0.6c lower. Take about 1c off any thin edge. That check was at moments during the window. Before the open the gap looks smaller: 0.4c in the same recording (3 windows, 38 to 4 s before the open) and 0.1c in another thread's check (6 windows, 90 to 40 s before the open).
 - Fee: 0.05 x p x (1 - p) a share, read from each market. A window with a different fee is flagged, not counted.
 - Results are Polymarket's own.
 
