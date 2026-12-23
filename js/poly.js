@@ -104,10 +104,23 @@
   function createMarket({ onUpdate, stake = () => 10 }) {
     const st = { wStart: null, market: null, book: null, err: null, t: 0, mt: 0, ok: false };
     const cache = new Map(); // wStart -> parsed market (for resolution lookups)
-    let busy = false;
+    let inflight = null;
+    // One book request at a time. A caller that arrives while one is in flight gets that request's result.
+    function refresh(now) {
+      if (inflight) return inflight;
+      inflight = doRefresh(now).finally(() => { inflight = null; });
+      return inflight;
+    }
+    // A book whose request started at or after time t (st.t is the request's start time). Waits for a request
+    // already in flight, then asks again if that one began before t. Used so a recorded price is never from a
+    // book read before the call (or before the +600 ms mark).
+    async function refreshAfter(t, nowFn) {
+      if (inflight) await inflight;
+      if (st.ok && st.t >= t) return st;
+      return refresh(nowFn());
+    }
 
-    async function refresh(now) {
-      if (busy) return st; busy = true;
+    async function doRefresh(now) {
       try {
         const ws = Math.floor(now / W) * W;
         // Re-read the market every 15 s until Gamma publishes the price to beat for this window, and the
@@ -135,8 +148,8 @@
         st.err = null; st.ok = true; st.t = now;
       } catch (e) {
         st.err = e.message || String(e); st.ok = false;
-      } finally { busy = false; }
-      onUpdate && onUpdate(st);
+      }
+      try { onUpdate && onUpdate(st); } catch (e) { console.error(e); } // a render error must not break the book loop
       return st;
     }
 
@@ -179,7 +192,7 @@
       for (const ev of evs || []) { const m = parseMarket(ev.markets && ev.markets[0], ev); if (m && m.slug) cache.set(+m.slug.split('-').pop() * 1000, m); }
     }
 
-    return { state: st, refresh, result, quote, sideBook, peek, history, cache };
+    return { state: st, refresh, refreshAfter, result, quote, sideBook, peek, history, cache };
   }
 
   /* Simulated market for the demo feed: Up priced from the distance to the open plus noise and a spread. */

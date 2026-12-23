@@ -184,10 +184,10 @@
     return { ...extra(s), rets: s.map(h => h.pnlPerDollar), n, wins, pnl, avgCost: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null, open: state.history.filter(h => !h.demo && h.result == null).length, target: PAPER_TARGET, since: state.since };
   }
   function csv() {
-    const head = 'time_utc,window_utc,check_s,side,model_chance,polymarket_mid_side,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,price_12s,cost_12s,seconds_to_12s_price,at_or_under_max';
+    const head = 'time_utc,window_utc,check_s,side,model_chance,polymarket_mid_side,ask,stake_price,fee,cost,price_600ms,cost_600ms,result,pnl_per_$1,model,price_12s,cost_12s,seconds_to_12s_price,at_or_under_max,book_ms_after_call,ms_to_600ms_book';
     const iso = t => new Date(t).toISOString();
     const rows = state.history.filter(h => !h.demo).map(h => [iso(h.t), iso(h.w), h.s, h.dir > 0 ? 'UP' : 'DOWN', h.pSide?.toFixed(4), h.mk?.toFixed(4), h.ask ?? '', h.price?.toFixed(4), h.fee?.toFixed(5), h.cost?.toFixed(4),
-      h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model, h.px12 != null ? h.px12.toFixed(4) : '', h.cost12 != null ? h.cost12.toFixed(4) : '', h.d12 != null ? h.d12.toFixed(1) : '', h.price != null && h.max != null ? (h.price <= h.max + 1e-9 ? 'yes' : 'no') : ''].join(','));
+      h.lagPx != null ? h.lagPx.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '', h.result ?? 'pending', h.pnlPerDollar != null ? h.pnlPerDollar.toFixed(4) : '', h.model, h.px12 != null ? h.px12.toFixed(4) : '', h.cost12 != null ? h.cost12.toFixed(4) : '', h.d12 != null ? h.d12.toFixed(1) : '', h.price != null && h.max != null ? (h.price <= h.max + 1e-9 ? 'yes' : 'no') : '', h.bookMs ?? '', h.lagMs ?? ''].join(','));
     return [head, ...rows].join('\n');
   }
 
