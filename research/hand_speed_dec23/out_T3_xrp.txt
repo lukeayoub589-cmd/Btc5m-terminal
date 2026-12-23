@@ -1,0 +1,19 @@
+xrp windows 88087 days 306 calls 3695 won 55.4% avg bid 0.504 ask 0.523
+ taker +1s avg 0.527 median wait 63s n=3681 ROI +4.7% (+2.1 to +7.3)
+ taker +12s avg 0.527 median wait 64s n=3681 ROI +4.7% (+2.0 to +7.4)
+ taker +20s avg 0.527 median wait 65s n=3681 ROI +4.8% (+2.1 to +7.4)
+ limit bid-0c through by open      filled 262/1484 at 0.510 won 50.8% | unfilled won 56.2% | n=262 ROI -1.0% (-10.7 to +8.6)
+ limit bid-0c vol>=500             filled 7/1484 at 0.493 won 28.6% | unfilled won 55.4% | n=7 ROI -45.0% (-100.0 to +9.9)
+ limit bid-0c vol>=1500            filled 1/1484 at 0.500 won 0.0% | unfilled won 55.3% | n=1
+ limit bid-0c any touch            filled 487/1484 at 0.511 won 53.4% | unfilled won 56.2% | n=487 ROI +3.9% (-3.6 to +10.8)
+ limit bid-0c through by open+60s  filled 1111/1484 at 0.506 won 49.7% | unfilled won 71.8% | n=1111 ROI -2.0% (-7.0 to +3.1)
+ limit bid-1c through by open      filled 194/1484 at 0.499 won 46.9% | unfilled won 56.5% | n=194 ROI -6.6% (-19.2 to +5.4)
+ limit bid-1c vol>=500             filled 5/1484 at 0.480 won 20.0% | unfilled won 55.4% | n=5 ROI -60.0% (-100.0 to +20.0)
+ limit bid-1c vol>=1500            filled 1/1484 at 0.490 won 0.0% | unfilled won 55.3% | n=1
+ limit bid-1c any touch            filled 259/1484 at 0.500 won 50.6% | unfilled won 56.2% | n=259 ROI +0.5% (-9.6 to +10.2)
+ limit bid-1c through by open+60s  filled 1053/1484 at 0.496 won 48.5% | unfilled won 71.7% | n=1053 ROI -2.3% (-7.5 to +3.1)
+ limit bid-2c through by open      filled 164/1484 at 0.488 won 45.7% | unfilled won 56.4% | n=164 ROI -7.0% (-20.1 to +6.3)
+ limit bid-2c vol>=500             filled 4/1484 at 0.470 won 25.0% | unfilled won 55.3% | n=4
+ limit bid-2c vol>=1500            filled 1/1484 at 0.480 won 0.0% | unfilled won 55.3% | n=1
+ limit bid-2c any touch            filled 194/1484 at 0.489 won 46.9% | unfilled won 56.5% | n=194 ROI -4.7% (-17.6 to +7.6)
+ limit bid-2c through by open+60s  filled 1004/1484 at 0.485 won 47.2% | unfilled won 72.1% | n=1004 ROI -3.1% (-8.1 to +2.4)

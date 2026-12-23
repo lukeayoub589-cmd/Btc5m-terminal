@@ -1,0 +1,3 @@
+from lib import *; import sys,pandas as pd
+a,b=ts(sys.argv[1]),ts(sys.argv[2]); X=np.concatenate([np.load(f) for f in sorted(glob.glob('grid/btc/*.npy')) if a<=int(os.path.basename(f)[:-4])<b])
+d=pd.DataFrame(X,columns='w s up ask bid aa ab pu pum tu pd pdm td'.split()); d=d[d.s.isin([20,30,45])]; m=(d.ask+d.bid)/2; d=d[(m>=.8)|(m<=.2)].copy(); m=(d.ask+d.bid)/2; d['px']=np.where(m>=.8,d.pu,d.pd); d['win']=np.where(m>=.8,d.up,1-d.up); d=d[d.px.notna()].sort_values(['w','s']).drop_duplicates('w'); print('T8',sys.argv[1],sys.argv[2],'won %.1f%% price %.1f'%(100*d.win.mean(),100*d.px.mean()),rep(d.win/(d.px+fee(d.px))-1))

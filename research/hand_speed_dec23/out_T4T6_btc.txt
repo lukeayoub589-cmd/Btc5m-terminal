@@ -1,0 +1,10 @@
+btc 2026-02-12 2026-08-14 windows 52678 (183 days) calls 1520 (8.3/day) won 53.6% model said 55.5% no price 3
+  buy +3s avg 53.2c wait 6s n=1517 ROI -1.2% (-5.2 to +2.7) | 0.7c worse n=1517 ROI -2.4% (-6.4 to +1.4)
+  buy +12s avg 53.4c wait 15s n=1517 ROI -1.5% (-5.5 to +2.4) | 0.7c worse n=1517 ROI -2.7% (-6.7 to +1.1)
+  buy +20s avg 53.5c wait 23s n=1517 ROI -1.7% (-5.7 to +2.2) | 0.7c worse n=1517 ROI -2.9% (-6.9 to +0.9)
+  +12s weekend n=497 ROI -4.0% (-10.8 to +2.9) | weekday n=1020 ROI -0.3% (-5.2 to +4.2)
+  by month 2: -3% (117) 3: +4% (261) 4: -4% (250) 5: +5% (278) 6: -7% (210) 7: -9% (255) 8: +3% (146)
+  T6 max price, +3s: price 51.2 won 52.8% n=769 ROI +0.9% (-4.6 to +6.6) | if every price is 0.7c worse n=572 ROI -2.2% (-9.2 to +4.1)
+  T6 max price, +12s: price 51.2 won 52.0% n=731 ROI -0.5% (-6.4 to +5.3) | if every price is 0.7c worse n=542 ROI -3.4% (-10.1 to +3.6)
+  T6 max price, +20s: price 51.1 won 51.2% n=678 ROI -1.8% (-7.9 to +4.4) | if every price is 0.7c worse n=501 ROI -1.3% (-8.3 to +5.7)
+  T6 by month 2: -9% (64) 3: +5% (107) 4: -4% (95) 5: +8% (113) 6: -10% (108) 7: -5% (145) 8: +9% (99)

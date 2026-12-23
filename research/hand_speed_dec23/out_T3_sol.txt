@@ -1,0 +1,19 @@
+sol windows 88090 days 306 calls 2204 won 54.6% avg bid 0.507 ask 0.523
+ taker +1s avg 0.526 median wait 39s n=2195 ROI +3.7% (+0.4 to +7.3)
+ taker +12s avg 0.529 median wait 62s n=2195 ROI +3.2% (-0.0 to +6.7)
+ taker +20s avg 0.530 median wait 63s n=2195 ROI +3.1% (-0.2 to +6.5)
+ limit bid-0c through by open      filled 231/1168 at 0.511 won 54.1% | unfilled won 54.5% | n=231 ROI +5.5% (-5.5 to +16.0)
+ limit bid-0c vol>=500             filled 7/1168 at 0.500 won 28.6% | unfilled won 54.6% | n=7 ROI -42.3% (-100.0 to +15.5)
+ limit bid-0c vol>=1500            filled 0/1168 at nan won nan% | unfilled won 54.5% | n=0
+ limit bid-0c any touch            filled 452/1168 at 0.513 won 55.5% | unfilled won 53.8% | n=452 ROI +8.1% (+0.8 to +15.6)
+ limit bid-0c through by open+60s  filled 880/1168 at 0.508 won 47.7% | unfilled won 75.0% | n=880 ROI -6.2% (-11.5 to -0.7)
+ limit bid-1c through by open      filled 168/1168 at 0.501 won 49.4% | unfilled won 55.3% | n=168 ROI -1.9% (-14.2 to +10.9)
+ limit bid-1c vol>=500             filled 7/1168 at 0.490 won 28.6% | unfilled won 54.6% | n=7 ROI -41.1% (-100.0 to +17.8)
+ limit bid-1c vol>=1500            filled 0/1168 at nan won nan% | unfilled won 54.5% | n=0
+ limit bid-1c any touch            filled 228/1168 at 0.501 won 54.4% | unfilled won 54.5% | n=228 ROI +8.1% (-3.0 to +18.4)
+ limit bid-1c through by open+60s  filled 816/1168 at 0.498 won 45.8% | unfilled won 74.4% | n=816 ROI -8.1% (-13.6 to -2.7)
+ limit bid-2c through by open      filled 128/1168 at 0.489 won 46.1% | unfilled won 55.5% | n=128 ROI -6.0% (-20.6 to +8.4)
+ limit bid-2c vol>=500             filled 7/1168 at 0.480 won 28.6% | unfilled won 54.6% | n=7 ROI -39.8% (-100.0 to +20.3)
+ limit bid-2c vol>=1500            filled 0/1168 at nan won nan% | unfilled won 54.5% | n=0
+ limit bid-2c any touch            filled 166/1168 at 0.491 won 49.4% | unfilled won 55.3% | n=166 ROI +0.2% (-13.0 to +12.9)
+ limit bid-2c through by open+60s  filled 783/1168 at 0.488 won 44.7% | unfilled won 74.3% | n=783 ROI -8.4% (-14.4 to -2.2)
