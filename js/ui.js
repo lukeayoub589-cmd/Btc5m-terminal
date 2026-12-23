@@ -27,8 +27,9 @@
     $('distLbl').textContent = w.distLbl || 'Distance (est.)';
     $('distPx').textContent = w.dist == null ? '—' : sgn(w.dist);
     const u = w.pUp == null ? 50 : Math.round(w.pUp * 100);
-    $('pUpBar').style.flexBasis = `${Math.max(u, 12)}%`; $('pUpBar').textContent = `UP ${u}%`;
-    $('pDnBar').style.flexBasis = `${Math.max(100 - u, 12)}%`; $('pDnBar').textContent = `${100 - u}% DOWN`;
+    const ut = w.pUp == null ? '50%' : w.pUp > 0.99 ? '>99%' : w.pUp < 0.01 ? '<1%' : `${u}%`, dt = w.pUp == null ? '50%' : w.pUp < 0.01 ? '>99%' : w.pUp > 0.99 ? '<1%' : `${100 - u}%`;
+    $('pUpBar').style.flexBasis = `${Math.max(u, 12)}%`; $('pUpBar').textContent = `UP ${ut}`;
+    $('pDnBar').style.flexBasis = `${Math.max(100 - u, 12)}%`; $('pDnBar').textContent = `${dt} DOWN`;
     $('pUpBar').parentNode.dataset.call = w.callDir > 0 ? 'up' : w.callDir < 0 ? 'down' : '';
     // Polymarket's own view next to ours. Its traders see the live Chainlink price; we estimate it from Binance.
     const ml = $('mktLine');

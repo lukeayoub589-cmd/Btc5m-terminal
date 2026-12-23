@@ -387,11 +387,16 @@
       const now = nowMs();
       const b = call(opts.btc) || {};
       const k1 = k1s.length && Date.now() - k1sAt < 15000 ? k1s[k1s.length - 1] : null;
-      const bin = num(b.binance), chl = num(b.chainlink);
-      const live = bin != null ? bin : (k1 ? k1.c : null);
+      const bin = num(b.binance), chl = num(b.chainlink), bt = num(b.t);
+      // Use the newer of the page's price (its time bt) and our own last 1-second candle (it ends at k1.t + 1 s).
+      const ownNewer = k1 && (bin == null || (bt != null && k1.t + 1000 > bt + 1500));
+      const live = ownNewer ? k1.c : bin;
+      const liveSrc = ownNewer ? 'own' : bin != null ? 'page' : null;
       let basis = num(call(opts.basis));
       if (basis == null && bin != null && chl != null) basis = bin - chl;
-      const chain = chl != null ? chl : (live != null && basis != null ? live - basis : null);
+      const chain = liveSrc === 'page' && chl != null ? chl : (live != null && basis != null ? live - basis : chl);
+      const priceAt = liveSrc === 'own' ? k1sAt : liveSrc === 'page' ? (bt != null ? bt : Date.now()) : 0;
+      const d5 = call(opts.dist5);
 
       const c5r = call(opts.call5);
       // a call5() reply about an earlier window (more than 3 s past its end) is stale: show it as unavailable
@@ -420,7 +425,7 @@
         else if (cs1[i].t === T1 - 60e3) prev1m = cs1[i];
       }
       return {
-        now, live, liveSrc: bin != null ? 'page' : k1 ? 'own' : null, chain, chainSrc: chl != null ? 'page' : chain != null ? 'derived' : null, basis,
+        now, live, liveSrc, priceAt, d5: d5 && fin(num(d5.v)) ? d5 : null, chain, chainSrc: liveSrc === 'page' && chl != null ? 'page' : chain != null ? 'derived' : null, basis,
         c5: c5ok ? c5 : null, w5, el5: (now - w5) / 1000, ptb5, ptb5src: p5 ? p5.src : null,
         odds: call(opts.odds5), today: call(opts.today5), r5: call(opts.rounds5), avg: num(call(opts.avgLock5)), fc,
         m15, w15, el15: (now - w15) / 1000, ptb15, r15: call(opts.rounds15), walls: call(opts.walls), flow: getFlow(),
@@ -449,7 +454,7 @@
     function paintTop(m) {
       set('px', usd2(m.live));
       set('cl', 'Chainlink est. ' + usd2(m.chain));
-      const fresh = Date.now() - lastOkAt < 10000 || m.liveSrc === 'page';
+      const fresh = m.priceAt > 0 && Date.now() - m.priceAt < 10000;
       attr('dot', 'data-live', fin(m.live) && fresh ? '1' : '0');
       const c = condition(m);
       set('cond', c ? c.word : DASH);
@@ -489,15 +494,18 @@
       }
       set('st5', s1); set('st5b', s2);
       set('ptb5', m.ptb5 != null ? usd2(m.ptb5) + (m.ptb5src === 'estimate' ? ' est.' : '') : DASH);
-      set('dist5', m.chain != null && m.ptb5 != null ? distTxt(m.chain - m.ptb5) : DASH);
+      set('dist5', m.d5 ? distTxt(num(m.d5.v)) + (m.d5.avg ? ' (60 s avg)' : '') : m.chain != null && m.ptb5 != null ? distTxt(m.chain - m.ptb5) : DASH);
       paintOdds('up5', 'dn5', 'os5', 'odds5b', m.odds, m.now);
-      set('callpx', ci && ci.dir ? `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '') : DASH);
+      const askNow = ci && ci.dir && m.odds && typeof m.odds === 'object' && (!fin(m.odds.t) || m.now - m.odds.t < 15000) ? num(ci.dir > 0 ? m.odds.upAsk : m.odds.dnAsk) : null;
+      const over = !!(ci && ci.dir && ci.max != null && askNow != null && askNow > ci.max + 1e-9 && left > 0);
+      set('callpx', ci && ci.dir ? (over ? `now ${cents(askNow)}: over max ${cents(ci.max)}, skip` : `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '')) : DASH);
+      attr('callpx', 'data-over', over ? '1' : null);
       const t = m.today;
       if (!t || typeof t !== 'object') { set('today5', DASH); set('open5', ''); }
       else {
         const w = num(t.wins) || 0, l = num(t.losses) || 0, calls = num(t.calls) || 0, open = num(t.open) || 0;
         if (!calls && !w && !l && !open) set('today5', 'No calls yet');
-        else set('today5', `${w}W · ${l}L` + (fin(num(t.pnl)) && (w + l) ? ` · ${sgnUsd(num(t.pnl))} per $1` : ''));
+        else { const sk = num(t.stake) || 1; set('today5', `${w}W · ${l}L` + (fin(num(t.pnl)) && (w + l) ? ` · ${sgnUsd(num(t.pnl) * sk)} at $${nf0.format(sk)}/call` : '')); }
         set('open5', open ? `${open} open` : '');
       }
       const r = Array.isArray(m.r5) ? m.r5.slice(0, 8) : [];
@@ -552,7 +560,7 @@
       paintOdds('up15', 'dn15', 'os15', 'odds15b', q, m.now);
       set('ua15', cents(q ? num(q.upAsk) : null)); set('da15', cents(q ? num(q.dnAsk) : null));
       set('win15', `Window ${hm(m.w15)}–${hm(m.w15 + 900e3)}`);
-      set('note15a', fav.hit ? `At ${mmss(fav.hit.at)} · not a call` : 'No tested 15m rule');
+      set('note15a', fav.hit ? `At ${mmss(fav.hit.at)} · lost in tests · not a call` : 'No tested 15m rule');
       set('note15', fav.hit ? `Favourite: ${fav.hit.side} ${cents(fav.hit.p)}` : 'Odds only');
       attr('n15box', 'data-fav', fav.hit ? '1' : null);
       const r = m.r15;
@@ -851,6 +859,19 @@
           out.push({ type: 'call', pri: 100, head: 'New call', text: txt, done: () => { cm.callSeen = ci.start; } });
         }
       }
+      // CALL REMINDER: once, 60-90 s after our call while the window is open, where things stand now.
+      if (ci && ci.dir && ci.tCall != null && cm.remSeen !== ci.start && now - ci.tCall >= 60000 && now - ci.tCall < 90000 && m.el5 < 290) {
+        const ask = m.odds && typeof m.odds === 'object' ? num(ci.dir > 0 ? m.odds.upAsk : m.odds.dnAsk) : null;
+        const dd = m.d5 ? num(m.d5.v) : m.chain != null && m.ptb5 != null ? m.chain - m.ptb5 : null;
+        const where = dd == null ? 'the 5m target isn\u2019t known yet' : Math.abs(dd) < 0.5 ? 'BTC is right at the 5m target' : `BTC is ${amt(dd)} ${dd > 0 ? 'above' : 'below'} the 5m target`;
+        out.push({ type: 'remind', pri: 95, head: 'Call reminder', text: `Our ${ci.word} call from ${mmss(ci.at)}: ${where}${ask != null ? `, and Polymarket asks ${cents(ask)} for ${ci.word}` : ''}. ${mmss(300 - m.el5)} left.${ci.max != null && ask != null && ask > ci.max ? ' The price is over the max now: skip if you haven\u2019t bought.' : ''}`, done: () => { cm.remSeen = ci.start; } });
+      }
+      // BEFORE-OPEN CALL: announced once per window it is for.
+      const pc = call(opts.pre5);
+      if (pc && (pc.dir === 1 || pc.dir === -1) && fin(pc.w) && cm.preSeen !== pc.w && (!fin(pc.t) || now - pc.t < 90000)) {
+        const pw = pc.dir > 0 ? 'UP' : 'DOWN';
+        out.push({ type: 'precall', pri: 99, head: 'Before-open call', text: `Our before-open rule calls ${pw} for the ${hm(pc.w)} window${fin(pc.lead) ? `, made ${pc.lead}:00 before the open` : ''}.${fin(num(pc.max)) ? ` Most it allows: ${cents(num(pc.max))}.` : ''} Unproven. Hold to result.`, done: () => { cm.preSeen = pc.w; } });
+      }
       if (!fin(p)) return out;
       const k = m.cur1m, atr = m.atr1 || 0;
 
@@ -945,8 +966,8 @@
         if (sec >= 45 && sec <= 58 && rng >= Math.max(0.3 * atr, 3) && !onceDo('form' + k.t)) {
           const lft = Math.round(60 - sec);
           const minMove = Math.max(0.2 * atr, 0.35 * rng, 3);
-          if (p - k.o >= minMove && k.h - p <= 0.15 * rng) out.push({ type: 'forming', pri: 30, head: 'Forming candle', text: `With ${lft} seconds left, the 1-minute candle is near its high, ${amt(p - k.o)} above its open.`, done: () => cm.once.add('form' + k.t) });
-          else if (k.o - p >= minMove && p - k.l <= 0.15 * rng) out.push({ type: 'forming', pri: 30, head: 'Forming candle', text: `With ${lft} seconds left, the 1-minute candle is near its low, ${amt(k.o - p)} below its open.`, done: () => cm.once.add('form' + k.t) });
+          if (p - k.o >= minMove && k.h - p <= 0.15 * rng) out.push({ type: 'forming', pri: 30, head: 'Forming candle', text: `With ${lft} seconds left, the 1-minute candle is near its high, ${amt(p - k.o)} above its open.`, until: k.t + 60e3, stale: `With ${lft} seconds to go, the ${hm(k.t)} candle was near its high, ${amt(p - k.o)} above its open. That candle has closed.`, done: () => cm.once.add('form' + k.t) });
+          else if (k.o - p >= minMove && p - k.l <= 0.15 * rng) out.push({ type: 'forming', pri: 30, head: 'Forming candle', text: `With ${lft} seconds left, the 1-minute candle is near its low, ${amt(k.o - p)} below its open.`, until: k.t + 60e3, stale: `With ${lft} seconds to go, the ${hm(k.t)} candle was near its low, ${amt(k.o - p)} below its open. That candle has closed.`, done: () => cm.once.add('form' + k.t) });
         }
       }
 
@@ -959,7 +980,7 @@
       const opts2 = [];
       if (m.chain != null && m.ptb5 != null) { const d = m.chain - m.ptb5; opts2.push(`No new break. BTC is ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target with ${mmss(300 - m.el5)} left.`); }
       if (m.prev1m) opts2.push(`Watching the last 1-minute range: high ${usd0(m.prev1m.h)}, low ${usd0(m.prev1m.l)}. A hold beyond either gets a note.`);
-      if (m.flow) { const sh = m.flow.buy / (m.flow.buy + m.flow.sell); opts2.push(`Last 60 seconds: buyers ${pct0(sh)}, sellers ${pct0(1 - sh)} of ${big(m.flow.buy + m.flow.sell)} traded. No clear side.`); }
+      if (m.flow) { const sh = m.flow.buy / (m.flow.buy + m.flow.sell); opts2.push(`Last 60 seconds: buyers ${pct0(sh)}, sellers ${pct0(1 - sh)} of ${big(m.flow.buy + m.flow.sell)} traded.` + (sh >= 0.45 && sh <= 0.55 ? ' No clear side.' : sh > 0.55 ? ' Buyers took more.' : ' Sellers took more.')); }
       opts2.push('Watching for our next call or a clear move.');
       const s = opts2[cm.idleIx % opts2.length];
       cm.idleIx++;
@@ -968,7 +989,7 @@
     function runComments(m) {
       const cands = detect(m).sort((a, b) => b.pri - a.pri);
       for (const c of cands) {
-        if (c.type !== 'call') {
+        if (c.type !== 'call' && c.type !== 'precall') {
           if (m.now - cm.lastAt < GAP_MS) break;
           if (cm.reserve && c.pri < 80) break;   // a 1-minute break is being held: don't take its slot
           if (cm.lastType[c.type] != null && m.now - cm.lastType[c.type] < SAME_MS) continue;
@@ -980,7 +1001,7 @@
       if (pending && Date.now() >= muteUntil) { const pd = pending; pending = null; if (Date.now() - pd.at < 8000) voiceSay(pd.text, false); }
     }
     function emit(c, m) {
-      const item = { type: c.type, head: c.head, text: c.text, note: !!c.note, t: m.now };
+      const item = { type: c.type, head: c.head, text: c.text, note: !!c.note, t: m.now, until: c.until || null, stale: c.stale || null };
       cm.list.unshift(item);
       if (cm.list.length > KEEP) cm.list.length = KEEP;
       cm.lastAt = m.now; cm.lastType[c.type] = m.now;
@@ -993,7 +1014,7 @@
     function paintSay(m, changed) {
       const it = cm.list[0];
       if (it) {
-        set('sayH', it.head); set('sayX', it.text); attr('say', 'data-type', it.type);
+        set('sayH', it.head); set('sayX', it.until && it.stale && m.now >= it.until ? it.stale : it.text); attr('say', 'data-type', it.type);
         set('sayAge', ago(m.now - it.t)); show('sayN', it.note);
       }
       if (changed && !E.hist.hidden) paintHist(m);
@@ -1069,7 +1090,7 @@
         cond: ['Market condition · 1m', `From the last 60 s of Binance trades and the forming 1-minute candle. Buyer pressure: buyers took 60% or more of the traded dollars, or 55% or more while the candle is at or above its open. Seller pressure is the mirror. Otherwise Balanced. It describes the last minute, not how the window will end.`],
         left5: ['Time left', 'Time until this 5-minute Polymarket window closes and settles. The next window starts straight away.'],
         left15: ['Time left', 'Time until this 15-minute Polymarket window closes and settles.'],
-        word5: ['Our 5m call', 'Our own in-window rule for this 5-minute window. WAIT means no call (yet). It checks every 10 s from 0:10 to 4:40 and makes at most one call per window; after that it is locked. Unproven: the 200-call paper count is still running.'],
+        word5: ['Our 5m call', 'Our own in-window rule for this 5-minute window. WAIT means no call (yet). It checks every 10 s from 0:10 to 4:40 and makes at most one call per window; after that it is locked. Unproven: the 200-call paper count is still running. In past tests it lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).'],
         state5: ['Call state', !ci ? 'Our call feed is not available right now, so nothing is shown.' : ci.dir ? `Our rule called ${ci.word} ${ci.at != null ? mmss(ci.at) + ' into the window' : ''}. One call per window: it will not change or flip before the result.` : m.el5 > 280 || ci.state === 'done' ? 'The last check (4:40) passed without a call, so this round is a Pass.' : m.el5 < 10 ? 'The window just opened. The first check is at 0:10.' : 'Checks run every 10 s from 0:10 to 4:40. If none passes, the round is a Pass.'],
         ptb5: ['5m price to beat', `Chainlink BTC/USD at the start of this window${m.ptb5src === 'estimate' ? ' (our estimate: Polymarket has not published it yet)' : ''}: ${usd2(m.ptb5)}. UP wins if Chainlink finishes at or above it, DOWN if below.${m.basis != null ? ` On the chart it is moved onto the Binance scale by the gap (${sgnUsd(m.basis)}).` : ''}`],
         dist5: ['Distance to the 5m target', `Our Chainlink estimate now minus the 5m price to beat: ${m.chain != null && m.ptb5 != null ? sgnUsd(m.chain - m.ptb5) : DASH}. Above means BTC is on the UP side right now; it can still cross.`],
@@ -1077,7 +1098,7 @@
         callpx: ['Call price', ci && ci.dir ? `The ask for ${ci.word} when our rule called: ${cents(ci.price)} per share (a share pays $1 if it wins).${ci.max != null ? ` Max ${cents(ci.max)} is the most the rule allows; above it the call is not worth taking.` : ''}` : 'When our rule calls, this shows the price per share at the call and the most the rule allows ("max").'],
         hold: ['Hold to result', 'No exit target. In our tests, holding a called share to the result made more than selling early, so there is no take-profit price here.'],
         avg5: ['Avg. lock', `The usual time into the window when our calls came (median of the saved calls): ${mmss(m.avg)}.`],
-        today: ['Today · Unproven', (() => { const t = m.today; if (!t) return 'Our call record is not available right now.'; return `Our 5m calls since local midnight: ${num(t.wins) || 0} won, ${num(t.losses) || 0} lost${num(t.open) ? `, ${num(t.open)} waiting for the result` : ''}. P&L is per $1 staked, after fees, at the real ask when the call came. Unproven: far too few calls to know whether the rule makes money.`; })()],
+        today: ['Today · Unproven', (() => { const t = m.today; if (!t) return 'Our call record is not available right now.'; return `Our 5m calls since local midnight: ${num(t.wins) || 0} won, ${num(t.losses) || 0} lost${num(t.open) ? `, ${num(t.open)} waiting for the result` : ''}. P&L is the total at $${nf0.format(num(t.stake) || 1)} a call, after polymarket.com\u2019s 5% fee, at the price about 600 ms after the call (the record\u2019s price), whatever fee Settings shows. Unproven: far too few calls to know. In past tests this rule lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).`; })()],
         strip5: ['Last 5m rounds', 'Newest on the left. Pass = our rule made no call. UP ✓ / DOWN ✓ = our call won, ✗ = it lost, … = waiting for the result. From this browser\u2019s saved calls.'],
         head15: ['15 minute: odds only', 'We have no tested rule for the 15-minute market, so this card never shows a call. It shows the price to beat, distance, Polymarket odds and time left.'],
         ptb15: ['15m price to beat', `Chainlink BTC/USD at the start of this 15-minute window, as Polymarket publishes it (about 30\u201360 s after the open): ${usd2(m.ptb15)}. UP wins if Chainlink finishes at or above it.`],

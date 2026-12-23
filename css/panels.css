@@ -17,7 +17,7 @@
 @media (max-width: 760px) { .jump { top: 0; } }
 
 /* ---------- Quick view */
-body.quick .call-wrap, body.quick #fcCard, body.quick .jump, body.quick main, body.quick footer, body.quick .refresh { display: none !important; }
+body.quick .call-wrap, body.quick #fcCard, body.quick .jump, body.quick main, body.quick > footer, body.quick .refresh { display: none !important; }
 .qwrap { max-width: 576px; margin: 0 auto; padding: 10px max(8px, env(safe-area-inset-left, 0px)) 18px; display: grid; gap: 8px; }
 .qbar { display: grid; gap: 7px; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 16px; background: var(--glass); }
 .qpre { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; line-height: 1.4; color: var(--mute); min-height: 18px; }

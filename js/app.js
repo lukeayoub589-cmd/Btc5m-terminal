@@ -32,7 +32,7 @@
 
   const feed = D.createFeed({
     onTick(p, t) {
-      app.livePx = p; app.tickAt = Date.now();
+      app.livePx = p; app.tickAt = Date.now(); app.pxAt = Date.now(); app.wsAt = Date.now();
       renderPrice();
       if (mgr.tick(p, t)) { persist(); renderRecords(); }
     },
@@ -859,7 +859,7 @@
     return `Entry closed, next call in ${clock(w.remaining - PRE)}`;
   }
 
-  const pct = x => x == null || !Number.isFinite(x) ? '—' : `${Math.round(100 * x)}%`;
+  const pct = x => x == null || !Number.isFinite(x) ? '—' : x > 0.99 ? '>99%' : x < 0.01 ? '<1%' : `${Math.round(100 * x)}%`;
   const pts = x => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(1)} pts`;
   // The model's latest read of the current window next to Polymarket's price. Not a call: a call needs the
   // model's chance for a side to beat Polymarket's price plus the fee by 15 points (side priced 55-85c) at a 10-second check.
@@ -1189,12 +1189,12 @@
 
   // Price fallback: if the trade stream is silent for 4 s, poll the last price over REST every 2 s.
   setInterval(async () => {
-    if (feed.isDemo() || document.hidden || Date.now() - (app.tickAt || 0) < 4000) return;
+    if (feed.isDemo() || document.hidden || Date.now() - (app.wsAt || 0) < 4000) return;
     const src = (app.data && app.data.source && app.data.source.rest) || 'https://data-api.binance.vision';
     try {
       const r = await fetch(`${src}/api/v3/ticker/price?symbol=BTCUSDT`, { cache: 'no-store' });
       const j = await r.json(); const p = +j.price;
-      if (Number.isFinite(p)) { app.livePx = p; app.tickAt = Date.now(); renderPrice(); if (mgr.tick(p, feed.now())) { persist(); renderAll(); } }
+      if (Number.isFinite(p)) { app.livePx = p; app.tickAt = Date.now(); app.pxAt = Date.now(); renderPrice(); if (mgr.tick(p, feed.now())) { persist(); renderAll(); } }
     } catch (e) { /* next try in 2 s */ }
   }, 2000);
 
@@ -1296,11 +1296,16 @@
   }
   function chartChips() {
     const w = E.windowInfo(feed.now()), ev = app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
-    if (!ev) return [];
-    return [
-      { text: `Forecast ${pct(ev.pUp)} above`, explain: `The in-window model's chance that BTC ends this window above the price to beat, as of its ${clock(ev.s)} check. A forecast, not a buy signal: in tests Polymarket's price caught up within seconds.` },
-      { text: `Polymarket ${pct(ev.mu)}`, explain: "Polymarket's own price for UP at the same check (10-second average of the order-book mid)." },
-    ];
+    const out = [];
+    if (ev) out.push(
+      { text: `5m forecast ${pct(ev.pUp)} above`, explain: `The in-window model's chance that BTC ends this 5-minute window above the price to beat, as of its ${clock(ev.s)} check. A forecast, not a buy signal: in tests Polymarket's price caught up within seconds.` },
+      { text: `5m Polymarket UP ${pct(ev.mu)}`, explain: "Polymarket's own price for UP in this 5-minute window at the same check (10-second average of the order-book mid)." });
+    const m = window.ROUNDS && ROUNDS.m15;
+    if (m && m.t && feed.now() - m.t < 15000 && feed.now() < m.end) {
+      const up = m.up != null ? m.up : m.oneSided && m.upBid != null && m.upAsk == null ? m.upBid : null;
+      if (up != null) out.push({ text: `15m Polymarket UP ${pct(up)}`, explain: "Polymarket's price for UP in the BTC 15-minute market running now (midpoint of its best bid and ask). Odds only: the page has no tested 15-minute rule and makes no 15-minute calls." });
+    }
+    return out;
   }
   const chartOpts = { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, calls: chartCalls, chips: chartChips };
   function makeChart() { if (app.chart || !window.CHART) return; try { app.chart = CHART.create($('chartMount'), chartOpts); } catch (e) { console.error('chart', e); } }
@@ -1349,7 +1354,7 @@
     const k = TZ.dayKey(feed.now());
     const hs = I.state.history.filter(h => !h.demo && TZ.dayKey(h.t) === k);
     const done = hs.filter(h => h.result === 'win' || h.result === 'loss');
-    return { calls: hs.length, wins: done.filter(h => h.result === 'win').length, losses: done.filter(h => h.result === 'loss').length, pnl: done.reduce((a, h) => a + (h.pnlPerDollar || 0), 0), open: hs.filter(h => h.result == null).length };
+    return { calls: hs.length, wins: done.filter(h => h.result === 'win').length, losses: done.filter(h => h.result === 'loss').length, pnl: done.reduce((a, h) => a + (h.pnlPerDollar || 0), 0), open: hs.filter(h => h.result == null).length, stake: app.stake };
   }
   // Last 8 finished windows that this page watched to the end (or called). Windows the page didn't see are left out.
   function rounds5() {
@@ -1372,11 +1377,25 @@
     if (!ev && !fc) return null;
     return { pUp: ev ? ev.pUp : null, s: ev ? ev.s : fc.s, ...(fc ? { lo80: fc.lo80, lo50: fc.lo50, mid: fc.mid, hi50: fc.hi50, hi80: fc.hi80 } : {}) };
   }
+  // Distance to the price to beat as the page shows it: in the last 60 s the settlement-average estimate.
+  function dist5() {
+    if (feed.isDemo()) return null;
+    const ptb = currentPtb(), d = distNow(clNow(), ptb);
+    return d.v == null ? null : { v: d.v, avg: /60 s average/.test(d.lbl) };
+  }
+  // The before-open call for the next window (or this one, in its first 90 s).
+  function pre5() {
+    if (feed.isDemo()) return null;
+    const now = feed.now(), w = E.windowInfo(now);
+    const rec = FD.forWindow(w.end, false) || (now - w.start < 90000 ? FD.forWindow(w.start, false) : null);
+    return rec ? { w: rec.w, dir: rec.dir, lead: rec.lead, max: dispMaxFd(rec), t: rec.t } : null;
+  }
   const walls = () => app.depth && app.depth.state ? app.depth.state.walls : null;
   const flow = () => app.chart && app.chart.flow && app.chart.flow.t ? app.chart.flow : null;
   const qOpts = {
     now: () => feed.now(),
-    btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clNow() },
+    btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clNow(), t: app.pxAt || null },
+    dist5: dist5, pre5,
     basis: () => feed.isDemo() ? null : tbOr(),
     call5, ptb5: () => feed.isDemo() ? null : currentPtb(), odds5, today5, rounds5, avgLock5, forecast: fcQuick,
     m15: () => window.ROUNDS ? ROUNDS.m15 : null, rounds15: () => window.ROUNDS ? ROUNDS.results('15m') : null, walls, flow,
@@ -1386,7 +1405,7 @@
     live: () => app.livePx ?? (app.data && app.data.price), chainlink: () => feed.isDemo() ? null : clNow(),
     ptb5: () => feed.isDemo() ? null : currentPtb(),
     forecast: () => { const ev = curEv(); return ev ? { pUp: ev.pUp, s: ev.s, mu: ev.mu } : null; },
-    odds5, m15: () => window.ROUNDS ? ROUNDS.m15 : null, walls, flow, sig: () => { const ev = curEv(); return ev ? ev.sig : null; },
+    odds5, m15: () => window.ROUNDS ? ROUNDS.m15 : null, walls, flow, sig: () => { const ev = curEv(); return ev ? ev.sig : null; }, dist5,
   };
   function makeAnalysis() { if (app.an || !window.ANALYSIS) return; try { app.an = ANALYSIS.create($('analysisMount'), anOpts); } catch (e) { console.error('analysis', e); } }
   function killAnalysis() { if (!app.an) return; try { app.an.destroy(); } catch (e) {} app.an = null; $('analysisMount').textContent = ''; }
@@ -1544,7 +1563,7 @@
       const d = x.dir > 0 ? 'UP' : 'DOWN', res = x.result === 'win' ? ' ✓' : x.result === 'loss' ? ' ✗' : ' …';
       return `<span class="chip2 ${x.result === 'win' ? 'win' : x.result === 'loss' ? 'loss' : ''}" title="${U.esc(U.hhmm(x.w))} window: ${d} call${x.result === 'win' ? ', won' : x.result === 'loss' ? ', lost' : ''}">${d}${res}</span>`;
     };
-    $('recToday').innerHTML = `<span>In-window calls today <small>(${U.esc(TZ.zoneLabel())})</small>: <b>${t.calls ? `${t.wins}W · ${t.losses}L${t.open ? ` · ${t.open} open` : ''}${t.wins + t.losses ? ` · ${sgnUsd(t.pnl)} per $1 a call` : ''}` : 'none yet'}</b></span>`
+    $('recToday').innerHTML = `<span>In-window calls today <small>(${U.esc(TZ.zoneLabel())})</small>: <b>${t.calls ? `${t.wins}W · ${t.losses}L${t.open ? ` · ${t.open} open` : ''}${t.wins + t.losses ? ` · ${sgnUsd(t.pnl * app.stake)} at $${app.stake} a call` : ''}` : 'none yet'}</b></span>`
       + `<span>Last rounds this page watched: ${r.length ? `<span class="chips">${r.map(chip).join('')}</span>` : '<b>none yet</b>'}</span>`
       + `<span>Your positions today: <b>${mine.length ? `${mine.length} · ${sgnUsd(myPnl)} after fees` : 'none'}</b></span>`;
   }
@@ -1572,7 +1591,7 @@
   $('feed').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); renderFeeds(); openSheet(feedSheet); } });
 
   // ---- settings sheet
-  const CH_KEY = 'btc5m.chart.v1', CH_TOG = { targets: true, ind: false, ob: false, lvl: true, pat: false };
+  const CH_KEY = 'btc5m.chart.v1', CH_TOG = { targets: true, ind: false, ob: false, lvl: true, pat: false, vol: true };
   function fillSettings() {
     document.querySelectorAll('#setView [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === app.view)));
     document.querySelectorAll('#setFee [data-fee]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.fee === app.set.fee)));
@@ -1642,7 +1661,8 @@
     g('ppWord').textContent = $('mWord').textContent;
     g('ppT').textContent = `${clock(w.remaining)} left · ${winLbl(w.start)}`;
     g('ppS').textContent = cl != null ? `BTC ${U.px(cl)}${ptb ? ` · ${usd2(Math.abs(cl - ptb.v))} ${cl >= ptb.v ? 'above' : 'below'} the price to beat` : ''}` : '';
-    g('ppB').textContent = rec ? `Buy at or under ${cents(dispMaxIn(rec))}` : (!$('mPre').hidden ? $('mPreTxt').textContent : '');
+    const q = rec && market.state.wStart === w.start ? market.quote(rec.dir) : null, mx = rec ? dispMaxIn(rec) : null;
+    g('ppB').textContent = rec ? (q && mx != null && q.price > mx ? `Now ${cents(q.price)}: over the ${cents(mx)} max, skip` : `Buy at or under ${cents(mx)}`) : (!$('mPre').hidden ? $('mPreTxt').textContent : '');
   }
 
   // ---- header height (sticky section tabs sit under it) and section highlight

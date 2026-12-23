@@ -64,7 +64,16 @@
     doji: ['Doji', 'The open and close were almost the same, so neither side won this candle. It shows hesitation: information, not a signal.'],
     bullEng: ['Bull engulfing', 'A rising candle whose body covers the whole body of the falling candle before it. Buyers won this candle; it is information, not a signal.'],
     bearEng: ['Bear engulfing', 'A falling candle whose body covers the whole body of the rising candle before it. Sellers won this candle; it is information, not a signal.'],
-    inside: ['Tight candle', 'This candle stayed inside the previous candle\'s high and low, so the market paused. A move either way often follows, but not always.'],
+    inside: ['Tight candle', 'This candle stayed inside the previous candle\'s high and low, so the market paused. It doesn\'t say which way the next move goes.'],
+    hammer: ['Hammer', 'A candle with a long lower wick (at least twice its body) and little upper wick: sellers pushed down and buyers pushed it back. A chart reading, not a tested signal.'],
+    breakout: ['Breakout', 'This candle closed above the highest high of the 20 candles before it. Breakouts often fail on short charts; this one is a reading, not a tested signal.'],
+    breakdown: ['Breakdown', 'This candle closed below the lowest low of the 20 candles before it. A reading, not a tested signal.'],
+    failedBo: ['Failed breakout', 'This candle went above the highest high of the 20 candles before it but closed back below that level. A reading, not a tested signal.'],
+    failedBd: ['Failed breakdown', 'This candle went below the lowest low of the 20 candles before it but closed back above that level. A reading, not a tested signal.'],
+    emaUp: ['EMA cross up', 'The fast average (EMA 9 of closes) crossed above the slower one (EMA 21) on this candle. A reading, not a tested signal.'],
+    emaDn: ['EMA cross down', 'The fast average (EMA 9 of closes) crossed below the slower one (EMA 21) on this candle. A reading, not a tested signal.'],
+    volx: ['Volume spike', 'This candle traded at least twice the average volume of the 20 candles before it. Big volume shows interest, not direction.'],
+    swing: ['Swing point', 'A dot marks a swing high (a candle higher than the 3 on each side) or a swing low (lower than the 3 on each side). Support and resistance come from these.'],
     cone: ['Finish range', 'Where BTC may finish when this 5-minute window closes, from the page\'s forecast. About half of outcomes are expected inside the darker band and about 8 in 10 inside the lighter one. A forecast, not a call.'],
     flow: ['Buy / sell flow', 'Dollar value of Binance spot trades in the last 60 seconds, split by who paid up: buyers taking the ask or sellers hitting the bid. It shows who is pushing right now, not how the window will end.'],
     ema9: ['EMA 9', 'Average of the last 9 closes, weighted toward the newest. It follows the price closely.'],
@@ -76,7 +85,8 @@
     win: ['5-minute window', 'Time left in the current Polymarket 5-minute window. The thin bar fills as the window runs out.'],
     vol: ['Volume', 'How much BTC traded in each candle on Binance. Taller bars mean busier candles.'],
   };
-  const PAT_LABEL = { doji: 'Doji', bullEng: 'Bull engulfing', bearEng: 'Bear engulfing', inside: 'Tight candle' };
+  const PAT_LABEL = { doji: 'Doji', bullEng: 'Bull engulfing', bearEng: 'Bear engulfing', inside: 'Tight candle', hammer: 'Hammer', breakout: 'Breakout', breakdown: 'Breakdown', failedBo: 'Failed breakout', failedBd: 'Failed breakdown', emaUp: 'EMA cross ↑', emaDn: 'EMA cross ↓', volx: 'Volume' };
+  const PAT_BELOW = { bullEng: 1, hammer: 1, failedBd: 1, emaUp: 1, breakdown: 1 };
 
   const ICON_EXPAND = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_CLOSE = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -224,18 +234,35 @@
     }
     return { from, e9, e21, vwap, bbU, bbM, bbL, rsi, macd, sig, hist };
   }
-  // Candle patterns on closed candles. One tag per candle; engulfing first, then doji, then tight (inside) candle.
+  // Candle patterns on closed candles. One tag per candle, in this order: engulfing, breakout / breakdown,
+  // failed breakout / breakdown, hammer, EMA 9/21 cross, volume 2x+, doji, tight (inside) candle.
   function patterns(c, a) {
-    const out = [];
-    for (let i = Math.max(1, c.length - 120); i < c.length; i++) {
+    const out = [], n = c.length, L = 20;
+    const e9 = [], e21 = [];
+    for (let i = 0; i < n; i++) {
+      e9[i] = i ? e9[i - 1] + (2 / 10) * (c[i].c - e9[i - 1]) : c[i].c;
+      e21[i] = i ? e21[i - 1] + (2 / 22) * (c[i].c - e21[i - 1]) : c[i].c;
+    }
+    for (let i = Math.max(1, n - 120); i < n; i++) {
       const x = c[i], p = c[i - 1], A = a[i] || a[a.length - 1] || 0;
       const rng = x.h - x.l, body = Math.abs(x.c - x.o), pb = Math.abs(p.c - p.o);
-      let k = null;
+      let hh = -Infinity, ll = Infinity, vs = 0, vn = 0;
+      for (let j = Math.max(0, i - L); j < i; j++) { if (c[j].h > hh) hh = c[j].h; if (c[j].l < ll) ll = c[j].l; if (c[j].v > 0) { vs += c[j].v; vn++; } }
+      const full = i >= L, vAvg = vn ? vs / vn : 0;
+      let k = null, label = null;
       if (p.c < p.o && x.c > x.o && x.c >= p.o && x.o <= p.c && body > pb && body >= 0.4 * A) k = 'bullEng';
       else if (p.c > p.o && x.c < x.o && x.c <= p.c && x.o >= p.o && body > pb && body >= 0.4 * A) k = 'bearEng';
+      else if (full && x.c > hh) k = 'breakout';
+      else if (full && x.c < ll) k = 'breakdown';
+      else if (full && x.h > hh && x.c < hh) k = 'failedBo';
+      else if (full && x.l < ll && x.c > ll) k = 'failedBd';
+      else if (rng >= 0.5 * A && rng > 0 && Math.min(x.o, x.c) - x.l >= 2 * body && x.h - Math.max(x.o, x.c) <= 0.25 * rng) k = 'hammer';
+      else if (i >= 21 && e9[i - 1] <= e21[i - 1] && e9[i] > e21[i]) k = 'emaUp';
+      else if (i >= 21 && e9[i - 1] >= e21[i - 1] && e9[i] < e21[i]) k = 'emaDn';
+      else if (vn >= 10 && vAvg > 0 && x.v >= 2 * vAvg) { k = 'volx'; label = `Volume ${(x.v / vAvg).toFixed(1)}x`; }
       else if (rng > 0 && body <= 0.1 * rng && rng >= 0.5 * A) k = 'doji';
       else if (x.h < p.h && x.l > p.l && p.h - p.l >= 0.5 * A) k = 'inside';
-      if (k) out.push({ t: x.t, k });
+      if (k) out.push(label ? { t: x.t, k, label } : { t: x.t, k });
     }
     return out;
   }
@@ -250,7 +277,7 @@
     const saved = lsGet(KEY) || {};
     const st = {
       tf: TF[saved.tf] ? saved.tf : '1m',
-      tog: Object.assign({ targets: true, ind: false, ob: false, lvl: true, pat: false }, saved.tog && typeof saved.tog === 'object' ? saved.tog : {}),
+      tog: Object.assign({ targets: true, ind: false, ob: false, lvl: true, pat: false, vol: true }, saved.tog && typeof saved.tog === 'object' ? saved.tog : {}),
       bars: fin(saved.bars) ? clamp(saved.bars, ZOOMS[0], ZOOMS[ZOOMS.length - 1]) : null, // null = Fit
       offset: 0,      // bars scrolled back from live (float)
       pen: false,
@@ -433,13 +460,15 @@
       if (key === cacheKey && cache) return cache;
       const closed = cs.slice(0, closedN);
       const I = root.IND;
-      const out = { ob: { bull: [], bear: [] }, highs: [], lows: [], pats: [] };
+      const out = { ob: { bull: [], bear: [] }, highs: [], lows: [], pats: [], swings: [] };
       if (I && closed.length > 20) {
         try {
           const a = I.atr(closed);
           out.ob = I.orderBlocks(closed, a, Math.min(150, closed.length - 1));
           const pv = I.pivots(closed.slice(-200), 3);
           out.highs = pv.highs.map(x => x.p); out.lows = pv.lows.map(x => x.p);
+          const off = Math.max(0, closed.length - 200);
+          out.swings = pv.highs.map(x => ({ t: closed[off + x.i].t, p: x.p, hi: true })).concat(pv.lows.map(x => ({ t: closed[off + x.i].t, p: x.p, hi: false })));
           out.pats = patterns(closed, a);
         } catch (e) { /* leave empty */ }
       }
@@ -664,13 +693,25 @@
       }
 
       // ---- volume
-      if (vMax > 0) {
+      if (st.tog.vol !== false && vMax > 0) {
         const vb = Math.max(1, bw * 0.62);
         for (let i = iMin; i <= iMax; i++) {
           const c = cs[i]; if (!(c.v > 0)) continue;
           const h = Math.max(1, (c.v / vMax) * volH), X = xC(i);
           g.fillStyle = i === N - 1 ? 'rgba(200,205,220,.26)' : 'rgba(200,205,220,.15)';
           g.fillRect(X - vb / 2, pBot - h, vb, h);
+        }
+      }
+
+      // ---- swing dots (with Levels): grey, never call colours
+      if (st.tog.lvl && A.swings && A.swings.length) {
+        g.fillStyle = 'rgba(220,224,236,.55)';
+        for (const sw of A.swings) {
+          const i = idxOf(cs, sw.t); if (i < iMin || i > iMax) continue;
+          const X = xC(i), Y = sw.hi ? yP(sw.p) - 5 : yP(sw.p) + 5;
+          if (Y < pTop || Y > pBot) continue;
+          g.beginPath(); g.arc(X, Y, 2, 0, Math.PI * 2); g.fill();
+          addHit(X - 5, Y - 5, 10, 10, 1, TXT.swing[0], `${TXT.swing[1]} ${sw.hi ? 'Swing high' : 'Swing low'} at ${fmtP(sw.p)}.`);
         }
       }
 
@@ -787,8 +828,8 @@
         g.font = `600 9.5px ${FONT}`;
         for (const p of vis.slice(-maxTags).reverse()) {
           const i = idxOf(cs, p.t), c = cs[i], X = xC(i);
-          const txt = PAT_LABEL[p.k], w = g.measureText(txt).width + 10, h = 15;
-          const below = p.k === 'bullEng';
+          const txt = p.label || PAT_LABEL[p.k], w = g.measureText(txt).width + 10, h = 15;
+          const below = !!PAT_BELOW[p.k];
           let y0 = below ? yP(c.l) + 7 : yP(c.h) - 7 - h, r = null;
           for (let tr = 0; tr < 3; tr++) {
             const cand = { x: clamp(X - w / 2, plotL + 2, plotR - w - 2), y: y0 + (below ? 1 : -1) * tr * (h + 3), w, h };
@@ -1037,7 +1078,7 @@
     }
 
     // ---------------------------------------------------------------- window bar and flow bar (DOM, only on change)
-    let wTxt = '', wF = -1;
+    let wTxt = '', wF = -1, wLate = null;
     function updWin(now) {
       const w = call(opts.window);
       let txt = '—', f = 0;
@@ -1048,6 +1089,9 @@
       }
       if (txt !== wTxt) { winT.textContent = txt; wTxt = txt; }
       if (Math.abs(f - wF) > 0.0005) { winFill.style.transform = `scaleX(${f.toFixed(4)})`; wF = f; }
+      // last 30 s: the bar turns white and thicker (amber means WAIT on this page)
+      const late = f > 0 && f < 1 && w && w.end - now <= 30000;
+      if (late !== wLate) { winT.parentNode.classList.toggle('ch-win-late', late); wLate = late; }
     }
     let fKey = '';
     function updFlow(now) {

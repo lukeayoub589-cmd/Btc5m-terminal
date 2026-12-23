@@ -104,8 +104,8 @@
 .qv-chh { display: flex; align-items: center; gap: 5px; }
 .qv-cht { flex: 1 1 auto; font: 700 12px/1.2 var(--head, Manrope, sans-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qv-seg { display: inline-flex; flex: none; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, .03); border: 1px solid var(--edge, rgba(255,255,255,.08)); }
-.qv-seg button, .qv-btn { border: 0; background: none; min-height: 24px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--mute, #a9afbd); white-space: nowrap; }
-.qv-btn { flex: none; min-height: 28px; padding: 0 8px; border-radius: 9px; background: rgba(255, 255, 255, .03); border: 1px solid var(--edge, rgba(255,255,255,.08)); }
+.qv-seg button, .qv-btn { border: 0; background: none; min-height: 32px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--mute, #a9afbd); white-space: nowrap; }
+.qv-btn { flex: none; min-height: 32px; padding: 0 8px; border-radius: 9px; background: rgba(255, 255, 255, .03); border: 1px solid var(--edge, rgba(255,255,255,.08)); }
 .qv-seg button[aria-pressed="true"], .qv-btn[aria-pressed="true"] { color: #e0e7ff; background: var(--accent-bg, rgba(129,140,248,.14)); box-shadow: inset 0 0 0 1px rgba(165, 180, 252, .38); }
 .qv-seg button:hover, .qv-btn:hover { color: var(--ink, #f4f5f8); }
 .qv-lv { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--dim, #7d8496); }
@@ -157,12 +157,12 @@
 .qv-say-age { font-size: 10px; color: var(--dim, #7d8496); white-space: nowrap; flex: none; }
 .qv-say-btns { display: flex; align-items: center; gap: 5px; margin-left: auto; flex: none; }
 .qv-voice, .qv-replay {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 26px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; white-space: nowrap;
   font-size: 10.5px; font-weight: 600; color: var(--mute, #a9afbd);
   background: rgba(255, 255, 255, .04); border: 1px solid var(--edge2, rgba(255,255,255,.14)); border-radius: 999px;
 }
 .qv-voice { padding: 0 9px 0 7px; }
-.qv-replay { width: 26px; padding: 0; }
+.qv-replay { width: 34px; padding: 0; }
 .qv-voice[aria-pressed="true"] { color: #e0e7ff; background: var(--accent-bg, rgba(129,140,248,.14)); border-color: rgba(165, 180, 252, .55); }
 .qv-voice[aria-pressed="false"] .qv-vw { opacity: .25; }
 .qv-voice:disabled, .qv-replay:disabled { opacity: .45; cursor: default; }
@@ -202,7 +202,6 @@
 /* ---------- sizes */
 @media (max-width: 440px) {
   .qv-cht { display: none; }
-  .qv-say-age { display: none; }
   .qv-vlong, .qv-long { display: none; }
   .qv-vshort { display: inline; }
   .qv-voice { padding: 0 8px 0 6px; }
@@ -231,3 +230,6 @@
   .qv-dot[data-live="1"], .qv-say-ico[data-speaking="1"] rect { animation: none; }
   .qv-flb i { transition: none; }
 }
+
+/* our call's price is over its max now: plain white, underlined (red/green/amber mean the call itself) */
+.qv [data-k="callpx"][data-over] { color: var(--ink, #f4f5f8); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .5); text-underline-offset: 2px; font-size: 11px; }

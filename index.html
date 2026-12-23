@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261223152257">
-<link rel="stylesheet" href="css/styles.css?v=20261223152257">
-<link rel="stylesheet" href="css/chart.css?v=20261223152257">
-<link rel="stylesheet" href="css/depth.css?v=20261223152257">
-<link rel="stylesheet" href="css/scanner.css?v=20261223152257">
-<link rel="stylesheet" href="css/quick.css?v=20261223152257">
-<link rel="stylesheet" href="css/analysis.css?v=20261223152257">
-<link rel="stylesheet" href="css/panels.css?v=20261223152257">
+<meta name="build" content="20261223155343">
+<link rel="stylesheet" href="css/styles.css?v=20261223155343">
+<link rel="stylesheet" href="css/chart.css?v=20261223155343">
+<link rel="stylesheet" href="css/depth.css?v=20261223155343">
+<link rel="stylesheet" href="css/scanner.css?v=20261223155343">
+<link rel="stylesheet" href="css/quick.css?v=20261223155343">
+<link rel="stylesheet" href="css/analysis.css?v=20261223155343">
+<link rel="stylesheet" href="css/panels.css?v=20261223155343">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -280,7 +280,7 @@
           <table><tr><th>At</th><th>Model</th><th>Polymarket's price, same second</th></tr>
           <tr><td>0:30</td><td>65.2%</td><td>64.7%</td></tr><tr><td>1:00</td><td>69.0%</td><td>68.4%</td></tr><tr><td>2:00</td><td>75.3%</td><td>74.9%</td></tr><tr><td>3:00</td><td>82.8%</td><td>82.5%</td></tr><tr><td>4:00</td><td>92.1%</td><td>91.3%</td></tr><tr><td>4:30</td><td>97.2%</td><td>97.0%</td></tr></table>
           <small>Polymarket's price = 10-second average of its real trades. Its chances were honest too (calibrated), and the model's scores (log-loss, Brier) beat it at every time checked, by a little.</small></li>
-        <li><b>It is not ahead of Polymarket in a way you can use.</b> Polymarket's price 0–5 seconds later already scores better than the model did, so by the time you click, the market has caught up. That fits the buy tests: calls from this model lose about 1.6% at hand speed. Use the forecast to see where the window stands, not as a reason to buy.</li>
+        <li><b>It is not ahead of Polymarket in a way you can use.</b> Polymarket's price 0–5 seconds later already scores better than the model did, so by the time you click, the market has caught up. That fits the buy tests: calls from this model lost 1.6% a call when bought 12 s later (16,423 calls, Feb 12–Aug 13 2026, 5% fee). Use the forecast to see where the window stands, not as a reason to buy.</li>
         <li><b>The price range</b>, checked once on dates it was not set on: the "8 in 10" range held the official final price 75–78% of the time (Sep 20–Oct 17) and 77–84% (Oct 18–Dec 21); the "half the time" range 45–55%. Typical width of the 8-in-10 range: about $150–200 at 0:30, $110–150 at 2:00, $35–50 at 4:00, $15 at 4:30. Ranges are a bit narrow late in the window.</li>
         <li>All of these dates have now been used. Only new windows can confirm the forecast.</li>
       </ul></div>
@@ -291,7 +291,8 @@
         <li>Why those two rules: they were picked for a person clicking 10–15 s after the alert. Cheap sides (under 30¢) lost 8–30% at that delay in every test.</li>
       </ul></div>
       <div><h3>Test results (real Polymarket trades, today's fee)</h3><ul>
-        <li>Fit on Oct 18–Dec 22 2026. Checked once on Sep 20–Oct 17 2026, a period never used for anything else (8,064 windows):
+        <li><b>Biggest test: it loses at hand speed.</b> Feb 12–Aug 13 2026, dates the rule never saw, same code frozen: 16,423 calls, 75.9% won, average price 76.2¢, bought at the first real trade 12 s or more after the check, fee 0.05 × p(1−p): <b>−1.6% a call (90% range −2.4 to −0.9)</b>. With the two later test periods below: 20,715 calls, about −1.3%. Bought 1–5 s after the check it made +4.0% at typical prices and +0.7% at cautious ones: the edge is gone by the time a person clicks.</li>
+        <li>Earlier, smaller checks. Fit on Oct 18–Dec 22 2026. Checked once on Sep 20–Oct 17 2026, a period never used for anything else (8,064 windows):
           <table><tr><th>Buying</th><th>Calls</th><th>Won</th><th>ROI after fees</th></tr>
           <tr><td>1–5 s after the check (typical price)</td><td>2,161 (77/day)</td><td>78.5%</td><td>+3.9% (+2.0 to +5.9)</td></tr>
           <tr><td>1–5 s after, cautious price</td><td>2,161</td><td>78.5%</td><td>+1.1% (−0.8 to +3.1)</td></tr>
@@ -300,7 +301,7 @@
           <small>Ranges are 90%. Prices are real taker buys on that side in the stated seconds (average price of that second, or its highest for "cautious"), with the 0.05 × p(1−p) fee. The hold-out weeks had a lower fee in reality; the test charges today's.</small></li>
         <li><b>Backtest, Aug 20–Sep 19 2026</b> (31 days never used for anything; same model and rule, nothing changed): at 10–15 s, 2,159 calls, 76.4% won, average cost 77.5¢, <b>ROI −1.3%</b> (−3.2 to +0.9), cautious −2.4%. At 1–5 s: +1.2% (−0.8 to +3.1), cautious −2.0%. Buying only at or under the max price: −1.7%.</li>
         <li><b>Both clean periods together</b> (Aug 20–Oct 17, 4,292 calls): +0.2% (−1.4 to +1.7) at 10–15 s; +2.5% (+1.0 to +3.9) at 1–5 s, −0.4% at a cautious price.</li>
-        <li><b>So: no edge at hand-clicking speed.</b> A small edge only if bought within a few seconds at typical prices. The live record below keeps counting.</li>
+        <li><b>So: no edge at hand-clicking speed</b>, and on the biggest test a loss. A small edge only if bought within a few seconds at typical prices. The live record below keeps counting.</li>
         <li>Live check (Dec 22, 12:00-12:50 UTC): 266 checks the page made in 10 windows were rebuilt offline exactly the tested way. BTC inputs were identical and 264 of 266 decisions matched. The 2 that differed were early checks where Polymarket's order-book price (what the page reads) and its trade prices (what the test used) were far apart; of the page's 2 calls in that hour, 1 was also a test call. This check found and fixed a timing bug: the page had been using a half-formed last second of BTC data.</li>
         <li>Tried and dropped: resting limit orders (they fill mostly on losing calls: −2.5% to −8.5%); 30–60 s scalps of the Polymarket price (+2.6% at bot speed, about 0% at hand speed); an 8-point rule at any price (more calls, −2.0% at hand speed); a settlement-average fix to the distance input (more accurate, not more profitable).</li>
       </ul></div>
@@ -308,7 +309,8 @@
         <li>2:00 before each window opens, a model on Binance 1-minute bars (moves over 1-60 minutes in units of recent volatility, and taker-buy share) estimates the chance of UP. If it says 54.5% or more for a side, that is the call. If not, it checks again 1:00 before the open and calls at 55% or more. About 15 calls a day.</li>
         <li>It mostly leans against BTC's recent move. It never calls in the direction of a big last-10-minute move: real Polymarket bets placed that way lost 5-8% after fees.</li>
         <li>Buy before the open, and only while ask + fee is under the model's chance (the max price shown, about 53-54¢).</li>
-        <li>Tested once on Sep 20-Oct 17 2026, a period it never saw (trained on Binance history Jan 2025-Jul 2026): 424 calls, 57.1% won, average price 52.9¢, fee 0.05 × p(1−p), buying at the first real trade 12 s or more after the signal: ROI +5.6% (90% range −1.5 to +13.2). Buying within 1 s: +6.1%. Together with the comparison work's own test: 1,866 calls, about +5.1% (±4.1). Not proven: the range still includes a loss.</li>
+        <li><b>Fullest test:</b> every priced call Feb 12–Dec 22 2026, 3,182 calls, bought at the first real trade 12 s or more after the signal, fee 0.05 × p(1−p): <b>+2.0% a call (90% range −0.7 to +4.6)</b>. Feb 12–Aug 13 alone: +0.4% (−3.2 to +4.0, 1,854 calls). Not proven: the range includes a loss, and 200 live calls can't confirm an edge this small (about ±11% after 200).</li>
+        <li>Earlier, smaller checks looked better and were the first ones published: Sep 20–Oct 17 2026, 424 calls, 57.1% won, +5.6% (−1.5 to +13.2); with the comparison work's test, 1,866 calls, about +5.1% (±4.1). The fuller test above is the one to go by.</li>
         <li>Calls are recorded at the ask, again 600 ms later and again about 12 s later (hand speed), under their own count of 200, with weekend and weekday kept apart.</li>
       </ul></div>
       <div><h3>Older before-open model (Dec 22, still logged in the background)</h3><ul>
@@ -380,7 +382,7 @@
     <div class="set-grp"><div class="set-lbl">Time zone for clock times</div>
       <select id="setTz"><option value="">This device</option><option>America/Los_Angeles</option><option>America/Denver</option><option>America/Chicago</option><option>America/New_York</option><option>UTC</option><option>Europe/London</option><option>Europe/Berlin</option><option>Asia/Dubai</option><option>Asia/Singapore</option><option>Asia/Tokyo</option><option>Australia/Sydney</option></select></div>
     <div class="set-grp"><div class="set-lbl">Chart</div>
-      <div class="set-row2"><label>Interval<select id="setTf"><option value="30s">30 s</option><option value="1m">1 min</option><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h">1 hour</option></select></label>
+      <div class="set-row2"><label>Interval<select id="setTf"><option value="30s">30 s</option><option value="1m">1 min</option><option value="3m">3 min</option><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h">1 hour</option></select></label>
       <label>Candles shown<select id="setBars"><option value="">Fit</option><option>30</option><option>60</option><option>90</option><option>120</option><option>180</option></select></label></div>
       <div class="set-checks" id="setLayers">
         <label><input type="checkbox" data-tog="targets"> Price-to-beat lines</label>
@@ -388,6 +390,7 @@
         <label><input type="checkbox" data-tog="ind"> EMA, VWAP, bands, RSI, MACD</label>
         <label><input type="checkbox" data-tog="ob"> Order blocks</label>
         <label><input type="checkbox" data-tog="pat"> Pattern tags</label>
+        <label><input type="checkbox" data-tog="vol"> Volume bars</label>
       </div></div>
     <div class="set-grp"><div class="set-lbl">Panels on the full page</div>
       <div class="set-checks" id="setPanels">
@@ -414,24 +417,24 @@
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261223152257"></script>
-<script src="js/engine.js?v=20261223152257"></script>
-<script src="js/data.js?v=20261223152257"></script>
-<script src="js/preopen.js?v=20261223152257"></script>
-<script src="js/inwin.js?v=20261223152257"></script>
-<script src="js/fade.js?v=20261223152257"></script>
-<script src="js/tz.js?v=20261223152257"></script>
-<script src="js/forecast.js?v=20261223152257"></script>
-<script src="js/rounds.js?v=20261223152257"></script>
-<script src="js/chart.js?v=20261223152257"></script>
-<script src="js/depth.js?v=20261223152257"></script>
-<script src="js/scanner.js?v=20261223152257"></script>
-<script src="js/quick.js?v=20261223152257"></script>
-<script src="js/analysis.js?v=20261223152257"></script>
-<script src="js/position.js?v=20261223152257"></script>
-<script src="js/poly.js?v=20261223152257"></script>
-<script src="js/scalp.js?v=20261223152257"></script>
-<script src="js/ui.js?v=20261223152257"></script>
-<script src="js/app.js?v=20261223152257"></script>
+<script src="js/indicators.js?v=20261223155343"></script>
+<script src="js/engine.js?v=20261223155343"></script>
+<script src="js/data.js?v=20261223155343"></script>
+<script src="js/preopen.js?v=20261223155343"></script>
+<script src="js/inwin.js?v=20261223155343"></script>
+<script src="js/fade.js?v=20261223155343"></script>
+<script src="js/tz.js?v=20261223155343"></script>
+<script src="js/forecast.js?v=20261223155343"></script>
+<script src="js/rounds.js?v=20261223155343"></script>
+<script src="js/chart.js?v=20261223155343"></script>
+<script src="js/depth.js?v=20261223155343"></script>
+<script src="js/scanner.js?v=20261223155343"></script>
+<script src="js/quick.js?v=20261223155343"></script>
+<script src="js/analysis.js?v=20261223155343"></script>
+<script src="js/position.js?v=20261223155343"></script>
+<script src="js/poly.js?v=20261223155343"></script>
+<script src="js/scalp.js?v=20261223155343"></script>
+<script src="js/ui.js?v=20261223155343"></script>
+<script src="js/app.js?v=20261223155343"></script>
 </body>
 </html>

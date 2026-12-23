@@ -336,10 +336,12 @@
       const typical = sigma != null && px != null && secsLeft != null && secsLeft >= 1 ? sigma * px * Math.sqrt(secsLeft) : null;
 
       // price vs target (both on Chainlink's scale)
-      const dist = cl != null && ptb != null ? cl - ptb : null;
+      // In the last 60 s the page passes its settlement-average distance (what Polymarket settles on), so every panel agrees.
+      const d5 = safe(opts.dist5), avgD = d5 && num(d5.v) != null && d5.avg;
+      const dist = avgD ? num(d5.v) : cl != null && ptb != null ? cl - ptb : null;
       let tState = null;
       if (dist != null) tState = typical != null ? (Math.abs(dist) < typical ? 'near' : dist > 0 ? 'above' : 'below') : dist > 0 ? 'above' : dist < 0 ? 'below' : 'near';
-      R.target = { price: cl, ptb, src: ptbO && ptbO.src || null, dist, state: tState };
+      R.target = { price: cl, ptb, src: ptbO && ptbO.src || null, dist, avg: !!avgD, state: tState };
 
       // flow
       const f = safe(opts.flow);
@@ -513,7 +515,7 @@
       setTextEl(multB, RK.multiple != null ? `${RK.multiple.toFixed(1)}\u00d7 a typical move` : `Typical moves ${DASH}`);
       K['rk-mbar'].style.width = `${RK.multiple != null ? (Math.min(RK.multiple, MULT_MAX) / MULT_MAX * 100).toFixed(1) : 0}%`;
       setText('rk-dist', T.dist != null ? signed(T.dist) : DASH);
-      setText('rk-dist-s', T.ptb != null ? `to beat ${usd(T.ptb)}${T.src === 'estimate' ? ' (est.)' : ''}` : '');
+      setText('rk-dist-s', T.ptb != null ? `${T.avg ? '60 s avg · ' : ''}to beat ${usd(T.ptb)}${T.src === 'estimate' ? ' (est.)' : ''}` : '');
       setText('rk-left', R.secsLeft != null ? clock(R.secsLeft) : DASH);
       setText('rk-left-s', R.secsLeft != null ? 'BTC 5m window' : '');
       setText('rk-spread', RK.spreadUp != null ? cents(RK.spreadUp) : R.odds.p5 && R.odds.p5.oneSided ? 'One side' : DASH);

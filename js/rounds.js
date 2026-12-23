@@ -41,7 +41,7 @@
     busy = true;
     try {
       const now = nowFn(), w = Math.floor(now / 900e3) * 900e3;
-      if (m15.w !== w) Object.assign(m15, { w, end: w + 900e3, slug: slug('15m', w), ptb: null, up: null, dn: null, oneSided: false, tokens: null, t: null, err: null });
+      if (m15.w !== w) Object.assign(m15, { w, end: w + 900e3, slug: slug('15m', w), ptb: null, up: null, dn: null, upBid: null, upAsk: null, dnBid: null, dnAsk: null, oneSided: false, tokens: null, t: null, err: null });
       // Market details: token ids, then the price to beat once it is published.
       if (!m15.tokens || (m15.ptb == null && now - lastMeta > 8000)) {
         lastMeta = now;

@@ -122,3 +122,8 @@
   .ch-seg button { font-size: 12.5px; }
   .ch-n { min-width: 46px; }
 }
+
+/* window bar, last 30 s: white and thicker (amber is kept for WAIT) */
+.ch-win-late .ch-win-bar { height: 4px; }
+.ch-win-late .ch-win-bar i { background: #f4f5f8; }
+.ch-win-late .ch-win-t { color: #fff; }
