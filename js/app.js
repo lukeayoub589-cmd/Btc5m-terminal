@@ -566,8 +566,10 @@
       const call = I.decide(ev, feeRate());
       app.inw = ev;
       if (call && !I.forWindow(w.start, false)) {
-        const st = market.state;
-        const q = st.ok && st.wStart === w.start && feed.now() - st.t < 6000 ? market.quote(call.dir) : null;
+        // Price the call on a book requested after the decision, never an older one (up to 3 s to get it).
+        const tCall = feed.now();
+        const st = await Promise.race([market.refreshAfter(tCall, feed.now), new Promise(z => setTimeout(() => z(null), 3000))]);
+        const q = st && st.ok && st.wStart === w.start && st.t >= tCall ? market.quote(call.dir) : null;
         if (!q) ev.why = 'Polymarket order book not fresh';
         else {
           const r = feeRate();
@@ -576,10 +578,15 @@
             const side = rec.dir > 0 ? 'UP' : 'DOWN';
             notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} (past calls like this won ${pct(I.pastWon(rec.pSide).won)}) vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
             U.toast(`${side} · model ${pct(rec.pSide)} vs ${cents(rec.mk)} · max ${cents(rec.max)}`);
-            setTimeout(() => market.refresh(feed.now()).then(() => market.quote(rec.dir)).then(q2 => { if (q2) { rec.lagPx = q2.price; rec.lagCost = q2.cost; I.save(); renderInwRecords(); } }).catch(() => {}), 600);
-            // Hand-speed price: the same order about 12 s later (kept only if taken 9-20 s after the call; hidden tabs can delay timers).
-            setTimeout(() => market.refresh(feed.now()).then(() => {
-              const d = (feed.now() - rec.t) / 1000, q3 = market.state.wStart === rec.w ? market.quote(rec.dir) : null;
+            rec.bookMs = st.t - tCall; // how long after the decision the call's book was requested (ms)
+            // +600 ms price: a book requested at least 600 ms after the call (not one already in flight from before).
+            setTimeout(() => market.refreshAfter(rec.t + 600, feed.now).then(s2 => {
+              const q2 = s2.ok && s2.wStart === rec.w && s2.t >= rec.t + 600 ? market.quote(rec.dir) : null;
+              if (q2) { rec.lagPx = q2.price; rec.lagCost = q2.cost; rec.lagMs = s2.t - rec.t; I.save(); renderInwRecords(); }
+            }).catch(() => {}), 600);
+            // Hand-speed price: the same order about 12 s later (kept only if its book was requested 9-20 s after the call).
+            setTimeout(() => market.refreshAfter(rec.t + 11000, feed.now).then(s3 => {
+              const d = (s3.t - rec.t) / 1000, q3 = s3.ok && s3.wStart === rec.w ? market.quote(rec.dir) : null;
               if (q3 && d >= 9 && d <= 20) { rec.px12 = q3.price; rec.cost12 = q3.cost; rec.d12 = d; I.save(); renderInwRecords(); }
             }).catch(() => {}), 12000);
           }
