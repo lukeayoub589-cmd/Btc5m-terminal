@@ -128,12 +128,17 @@
 </div>
 <div class="qv-cards">
   <section class="qv-card qv-c5" data-k="c5" data-state="wait" aria-label="5 minute market: our call">
-    <div class="qv-ch"><span class="qv-ct">5 Minute</span><span class="qv-pill">Our call</span><span class="qv-left num" role="button" tabindex="0" data-qx="left5" data-k="left5">—</span></div>
+    <div class="qv-ch"><span class="qv-ct">Our 5-minute call</span><span class="qv-pill">Unproven</span><span class="qv-left num" role="button" tabindex="0" data-qx="left5" data-k="left5">—</span></div>
     <div class="qv-wrow">
       <span class="qv-word" role="button" tabindex="0" data-qx="word5" data-k="word5">WAIT</span>
       <span class="qv-st" role="button" tabindex="0" data-qx="state5" data-k="st5">—</span>
     </div>
     <div class="qv-stsub" role="button" tabindex="0" data-qx="state5" data-k="st5b">—</div>
+    <p class="qv-plain" role="button" tabindex="0" data-qx="word5" data-k="plain5">Loading…</p>
+    <div class="qv-mx" data-k="mx5" hidden>
+      <div role="button" tabindex="0" data-qx="callpx"><span>Most to pay</span><b class="num" data-k="max5">—</b></div>
+      <div role="button" tabindex="0" data-qx="callpx"><span>Price now</span><b class="num" data-k="now5">—</b></div>
+    </div>
     <div class="qv-rows">
       <div class="qv-r" role="button" tabindex="0" data-qx="ptb5"><span>5m target</span><b class="num" data-k="ptb5">—</b></div>
       <div class="qv-r" role="button" tabindex="0" data-qx="dist5"><span>Distance</span><b class="num" data-k="dist5">—</b></div>
@@ -479,7 +484,7 @@
     function paintCard5(m) {
       const ci = callInfo(m);
       const left = 300 - m.el5;
-      set('left5', mmss(left));
+      set('left5', `${mmss(Math.max(0, left))} left`);
       const word = ci ? ci.word : DASH;   // no call feed: no word (WAIT would claim our rule said wait)
       set('word5', word);
       attr('c5', 'data-state', word === 'UP' ? 'up' : word === 'DOWN' ? 'down' : ci ? 'wait' : 'none');
@@ -500,6 +505,19 @@
       const over = !!(ci && ci.dir && ci.max != null && askNow != null && askNow > ci.max + 1e-9 && left > 0);
       set('callpx', ci && ci.dir ? (over ? `${cents(askNow)}, over max: skip` : `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '')) : DASH);
       attr('callpx', 'data-over', over ? '1' : null);
+      // Plain words for the simple Quick view: what to do now, the most to pay and the price now.
+      let plain;
+      if (!ci) plain = 'Call feed unavailable. Don\u2019t act on this screen.';
+      else if (ci.dir) plain = over ? `${ci.word} now costs ${cents(askNow)}, more than the ${cents(ci.max)} limit. Skip it.`
+        : `Our pick for this window is ${ci.word}. Pay ${ci.max != null ? cents(ci.max) + ' or less' : 'no more than the max'}, then hold to the end. Paper only for now.`;
+      else if (ci.state === 'done' || m.el5 > 280) plain = 'No call this window. Do nothing.';
+      else if (ci.state === 'waiting' || m.el5 < 10) plain = 'The window just opened. Checks start in a few seconds. Do nothing yet.';
+      else plain = 'No call yet. Do nothing. It keeps checking until 0:20 is left.';
+      set('plain5', plain);
+      attr('mx5', 'hidden', ci && ci.dir ? null : '');
+      set('max5', ci && ci.dir && ci.max != null ? cents(ci.max) : DASH);
+      set('now5', askNow != null ? cents(askNow) : DASH);
+      attr('now5', 'data-over', over ? '1' : null);
       const t = m.today;
       if (!t || typeof t !== 'object') { set('today5', DASH); set('open5', ''); }
       else {

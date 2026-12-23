@@ -1432,7 +1432,7 @@
   app.view = ((lsJ(VIEW_KEY) || {}).v) || (phoneSized() ? 'quick' : 'desk');
   function placePos() {
     const form = $('posForm'), card = $('posCard');
-    if (app.view === 'quick') { $('qBar').after(form); $('quickMount').after(card); }
+    if (app.view === 'quick') { $('qActs').after(form); form.after(card); }
     else { document.querySelector('.call-wrap').after(form); form.after(card); }
   }
   function setView(v, save) {
@@ -1458,6 +1458,8 @@
     if (app.view !== 'quick') return;
     const pre = $('mPre'), on = !pre.hidden && $('mPreTxt').textContent.trim();
     $('qPre').dataset.state = on ? pre.dataset.state || 'none' : 'none';
+    // Simple Quick view: the strip shows only when there is a before-open call (not the check's status text).
+    $('qBar').hidden = !(on && (pre.dataset.state === 'up' || pre.dataset.state === 'down'));
     $('qPreWord').textContent = on && !$('mPreWord').hidden ? $('mPreWord').textContent : '';
     $('qPreTxt').textContent = on ? $('mPreTxt').textContent : 'Before-open call: none for the next window yet.';
     $('qOpen').href = $('actBtn').href;

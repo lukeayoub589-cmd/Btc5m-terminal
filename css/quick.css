@@ -234,3 +234,25 @@
 
 /* our call's price is over its max now: plain white, underlined (red/green/amber mean the call itself) */
 .qv [data-k="callpx"][data-over] { color: var(--ink, #f4f5f8); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .5); text-underline-offset: 2px; font-size: 11px; }
+
+/* ---------- simple Quick view (Dec 23, Luke: "too much on it"): our 5-minute call + the talking comment box only.
+   The BTC price block, 15-minute card, card rows, record strip, chart, flow bar and walls stay in the DOM (the
+   comments still read them) but are hidden; all of them are in Full. */
+.qv .qv-top, .qv .qv-c15, .qv .qv-chart, .qv .qv-walls, .qv .qv-foot,
+.qv .qv-c5 .qv-stsub, .qv .qv-c5 .qv-rows, .qv .qv-c5 .qv-note, .qv .qv-c5 .qv-strip { display: none; }
+.qv .qv-cards { grid-template-columns: minmax(0, 1fr); }
+.qv .qv-c5 { padding: 14px 16px 15px; gap: 0; }
+.qv .qv-c5 .qv-ct { font-size: 13px; }
+.qv .qv-c5 .qv-left { font-size: 15px; }
+.qv .qv-c5 .qv-wrow { margin-top: 8px; min-height: 0; }
+.qv .qv-c5 .qv-word { font-size: 50px; letter-spacing: -.04em; }
+.qv .qv-c5 .qv-st { font-size: 12px; align-self: center; }
+.qv .qv-c5[data-state="down"] .qv-st { font-size: 12px; letter-spacing: 0; }
+.qv-plain { margin: 10px 0 0; font-size: 15px; line-height: 1.4; font-weight: 500; color: var(--ink, #f4f5f8); }
+.qv-mx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.qv-mx[hidden] { display: none; }
+.qv-mx > div { padding: 9px 11px; border-radius: 12px; border: 1px solid var(--edge, rgba(255,255,255,.08)); background: rgba(255, 255, 255, .03); display: grid; gap: 2px; }
+.qv-mx span { font-size: 11px; color: var(--dim, #7d8496); }
+.qv-mx b { font: 700 22px/1.1 var(--head, Manrope, sans-serif); color: var(--ink, #f4f5f8); }
+.qv-mx b[data-over] { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .55); }
+@media (max-width: 370px) { .qv .qv-c5 .qv-word { font-size: 42px; } .qv-plain { font-size: 14px; } .qv-mx b { font-size: 19px; } }
