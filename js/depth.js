@@ -57,8 +57,8 @@
     return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
   };
   const agoShort = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; };
-  const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  const hm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const clock = t => root.TZFMT ? root.TZFMT.hms(t) : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const hm = t => root.TZFMT ? root.TZFMT.hm12(t) : new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const pctTxt = v => isNum(v) ? `${Math.abs(v).toFixed(2)}%` : DASH;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const errText = e => (e && e.name === 'AbortError') ? 'timed out' : (e && e.message) || String(e);

@@ -8,11 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261223132640">
-<link rel="stylesheet" href="css/styles.css?v=20261223132640">
-<link rel="stylesheet" href="css/chart.css?v=20261223132640">
-<link rel="stylesheet" href="css/depth.css?v=20261223132640">
-<link rel="stylesheet" href="css/scanner.css?v=20261223132640">
+<meta name="build" content="20261223152257">
+<link rel="stylesheet" href="css/styles.css?v=20261223152257">
+<link rel="stylesheet" href="css/chart.css?v=20261223152257">
+<link rel="stylesheet" href="css/depth.css?v=20261223152257">
+<link rel="stylesheet" href="css/scanner.css?v=20261223152257">
+<link rel="stylesheet" href="css/quick.css?v=20261223152257">
+<link rel="stylesheet" href="css/analysis.css?v=20261223152257">
+<link rel="stylesheet" href="css/panels.css?v=20261223152257">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -28,7 +31,7 @@
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#141b33"/><path d="M6 19l5-6 4 4 4-7 5 5" fill="none" stroke="#8aa2ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="15" r="2.2" fill="#eef1fb"/></svg>
     <span>BTC 5m<small>Polymarket callouts</small></span>
   </a>
-  <div class="feed" id="feed"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span></div>
+  <div class="feed" id="feed" role="button" tabindex="0" title="Data feeds: tap for the status of each one" aria-haspopup="dialog"><span class="dot" id="feedDot"></span><span id="feedTxt">Connecting…</span><span class="hclock num" id="hdrClock">—</span></div>
   <div class="ticker" title="BTC on Polymarket's settlement scale (Chainlink BTC/USD), estimated from Binance minus the typical gap. Binance price is in the window panel's details.">
     <span class="tk-lbl">BTC <span id="pxSrc">est.</span></span><span class="px num" id="px">—</span><span class="chg num" id="pxChg"></span>
     <span class="ages num" id="ages" hidden title="Age of the last Binance trade and the last Polymarket order-book read. New calls pause if either is over 10 s."></span></div>
@@ -38,6 +41,9 @@
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle class="trk" cx="13" cy="13" r="10" fill="none" stroke-width="3"/><circle class="arc" id="refreshArc" cx="13" cy="13" r="10" fill="none" stroke-width="3" stroke-dasharray="62.83" stroke-dashoffset="0" stroke-linecap="round"/></svg>
     <span class="rlbl">check</span><span id="refreshTxt">15s</span>
   </button>
+  <div class="seg view-seg" role="group" aria-label="View"><button type="button" data-view="quick" aria-pressed="false" title="Everything on one phone screen, with live comments">Quick</button><button type="button" data-view="desk" aria-pressed="true" title="The full page: chart, analysis, depth, markets, records">Full</button></div>
+  <button class="icoBtn" id="pipBtn" type="button" hidden title="Pop out a small always-on-top window with the call and the timer" aria-label="Pop out a mini window"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="11" width="7" height="6" rx="1.2" fill="currentColor"/></svg></button>
+  <button class="icoBtn" id="setBtn" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <button class="alertBtn" id="alertBtn" type="button" aria-pressed="false" title="Sound and browser alert for calls">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="alertTxt">Alerts off</span>
   </button>
@@ -47,6 +53,15 @@
 <div class="banner demo" id="demoBanner"><span id="demoTxt">Live feed unreachable here, so the terminal is running on a simulated BTC feed. Open the page from your own browser (any static host or a local server) for live Binance data and Polymarket odds.</span><button type="button" id="retryLive">Retry live</button></div>
 <div class="banner err" id="errBanner"><span id="errTxt"></span></div>
 <div class="banner lost" id="lostBanner"><b>DATA LOST, check Polymarket.</b> <span id="lostTxt"></span></div>
+
+<!-- Quick view: one phone screen. Its 5-minute card is our call (same calls, same alerts); everything else is information. -->
+<div class="qwrap" id="quickWrap" hidden>
+  <div class="qbar" id="qBar">
+    <div class="qpre" id="qPre" data-state="none"><b class="qpre-word" id="qPreWord"></b><span id="qPreTxt">Before-open call: none yet</span></div>
+    <div class="qbar-acts"><a class="qbtn" id="qOpen" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener">Open on Polymarket <span aria-hidden="true">→</span></a><button class="qbtn" type="button" id="qBought">I bought</button></div>
+  </div>
+  <div id="quickMount"></div>
+</div>
 
 <!-- The call: one glass card. WAIT glows faintly amber; a call lights the card green or red. -->
 <div class="call-wrap">
@@ -89,6 +104,22 @@
 </section>
 </div>
 
+<!-- My position: a fill you typed in yourself, valued at Polymarket's live bids. Display only: no wallet, no trading. -->
+<section class="pos" id="posCard" aria-label="My position" hidden>
+  <div class="pos-h"><h2>My position</h2><span class="tag" id="posTag">—</span><span class="pos-fee" id="posFee">fee 5%</span></div>
+  <div class="pos-grid" id="posGrid"></div>
+  <p class="pos-note" id="posNote"></p>
+  <div class="pos-acts"><button class="btn" type="button" id="posSold">I sold</button><button class="btn" type="button" id="posEdit">Edit</button><button class="btn" type="button" id="posDel">Remove</button></div>
+</section>
+<form class="pos-form" id="posForm" hidden aria-label="Enter your fill">
+  <div class="pos-form-h" id="posFormH">What you bought</div>
+  <div class="pos-side seg" role="group" aria-label="Side" id="posSideSeg"><button type="button" data-side="1" aria-pressed="true">UP</button><button type="button" data-side="-1" aria-pressed="false">DOWN</button></div>
+  <label>Avg price (¢)<input id="posPx" type="number" inputmode="decimal" min="1" max="99" step="0.1" required></label>
+  <label>Shares<input id="posSh" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+  <div class="pos-form-acts"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="posCancel">Cancel</button></div>
+  <small id="posFormNote">Only side, price and shares. Saved in this browser. Never enter a private key, seed phrase or password anywhere.</small>
+</form>
+
 <!-- The finish forecast: neutral colours only (green/red/amber are for calls). Never a call or an alert. -->
 <section class="fc" id="fcCard" aria-label="Where BTC finishes">
   <div class="fc-h"><h2>Where BTC finishes</h2><span class="tag">Forecast · not a buy signal</span><span class="fc-asof num" id="fcAsOf">—</span></div>
@@ -110,13 +141,18 @@
 </section>
 
 <nav class="jump" aria-label="Sections">
-  <a href="#fcCard">Forecast</a><a href="#chartSec">Chart</a><a href="#window">This window</a><a href="#depthSec">Depth</a><a href="#marketsSec">Markets</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
+  <a href="#fcCard">Forecast</a><a href="#chartSec">Chart</a><a href="#analysisSec">Analysis</a><a href="#window">This window</a><a href="#depthSec">Depth</a><a href="#marketsSec">Markets</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
 </nav>
 
 <main>
   <section class="sec chartsec" id="chartSec" aria-label="Chart">
     <div class="sec-h"><h2>Chart</h2><span class="h-note">Binance BTC/USDT. Lines, zones and pattern tags are chart readings for information, not tested signals. Tap anything for what it means.</span></div>
     <div id="chartMount"></div>
+  </section>
+
+  <section class="sec" id="analysisSec" aria-label="Analysis">
+    <div class="sec-h"><h2>Analysis</h2><span class="h-note">Live odds, chart readings and risk, for information. None of these is a call or a tested signal. Tap any label for what it means.</span></div>
+    <div id="analysisMount"></div>
   </section>
 
   <div class="duo">
@@ -171,6 +207,7 @@
 
   <section class="sec" id="record" aria-label="Track record">
     <div class="sec-h"><h2>Track record</h2><span class="h-note">Paper calls logged in this browser at real Polymarket prices. Unproven until 200 settle.</span></div>
+    <div class="rec-today" id="recToday"></div>
     <div class="rec-grid">
       <div class="rec">
         <div class="rec-h"><h3>Calls in the window</h3><span class="tag">Unproven</span><span class="hist-actions"><button class="btn" type="button" id="inwCsv">Copy CSV</button></span></div>
@@ -227,6 +264,15 @@
   <section class="sec" id="rules" aria-label="How it works">
     <div class="sec-h"><h2>How it works and how it was tested</h2><span class="h-note">The rules behind each call, every test result, and what is still estimated.</span></div>
     <div class="rules-body" id="rulesBody">
+      <div><h3>Quick view, analysis and your position (Dec 23)</h3><ul>
+        <li><b>Quick view</b> (Quick / Full at the top) fits one phone screen: BTC, our 5-minute call, the 15-minute odds, a small chart, the last 60 s of buying and selling, a live comment box and the liquidity walls. Its 5-minute card shows the same call as the big card, with the same alert. It is the default on a phone the first time; your choice is saved.</li>
+        <li><b>Live comments</b> describe what just happened (a 1-minute candle lost its open, buyers took 65% or more of the last minute's traded dollars, BTC is near the price to beat). They never say buy or sell. Voice is off until you turn it on, and it goes quiet while a call alert plays.</li>
+        <li><b>"Unofficial lean" comments</b> and the <b>15-minute "favourite" note</b> copy ideas from the tool we compared with. We tested both on past trades before showing them, and both lost: leans −1.0% a bet on 5-minute markets (36,895 bets) and −1.1% on 15-minute (12,454); buying the 75¢+ favourite at 8:30, 9:30 or 10:30 −1.0% (11,962 bets). Aug 14–Dec 22 2026, bought at the real price 12 s later, 5% fee. They are shown as information with those results, never as calls.</li>
+        <li><b>Analysis</b> and the <b>chart readings</b> (EMA, RSI, flow, timeframe agreement, order blocks, patterns) are context. None was tested as a signal, except one: a "price, buyers, EMA and RSI all agree" check added nothing (−0.8% with it and without it). The forecast is not built from these readings, so they can disagree with it.</li>
+        <li><b>My position</b>: tap I bought and type your side, average price and shares. The page values them at polymarket.com's live bids for your share count, minus the taker fee, and shows what you'd get if the window settles each way. Nothing is read from or sent to your account. It files the position by Polymarket's official result after the close.</li>
+        <li><b>Fee setting</b> (gear icon): 5% for polymarket.com, or 11% for Polymarket US (0.11 × p × (1 − p) per share under $10K a month). It changes only what is shown: your position's P&amp;L and the max price at that fee. Calls, the saved records and the 200-call count always use polymarket.com's 5%. Polymarket US also has its own prices and its own price to beat ($0.81–$3.19 apart from polymarket.com's in four windows we checked), which this page does not read.</li>
+        <li><b>Left out on purpose:</b> their own calls (no proof; their record counts a touch of the exit target as a win and leaves out fees), exit targets (holding to the result beat selling early in our tests), Kalshi (no 5-minute BTC market, and reading it from here wasn't tested), API keys, order tickets and auto-trading (alerts only), and their artwork.</li>
+      </ul></div>
       <div><h3>Where BTC finishes: the forecast (Dec 23)</h3><ul>
         <li><b>Chance above the price to beat</b> = the in-window model's chance of UP at its latest 10-second check (0:10 to 4:40), unchanged. It uses BTC's move and momentum and Polymarket's own price.</li>
         <li><b>Likely finish price</b> comes from BTC alone: where Chainlink's price is now (estimated from Binance), and after 4:00 the 60-second settlement average with the seconds already in. The range comes from BTC's last 2 minutes of movement and the time left, widened to match how far such forecasts actually missed. The widening was set on Aug 20–Sep 19 2026 only.</li>
@@ -320,23 +366,72 @@
     </div>
   </section>
 </main>
-<footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
+<footer>Prices on the chart are Bitcoin spot (Binance); Polymarket settles on Chainlink BTC/USD. Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
+
+<dialog class="sheet" id="setSheet" aria-label="Settings">
+  <form method="dialog" class="sheet-in">
+    <div class="sheet-h"><h2>Settings</h2><button class="icoBtn" value="close" aria-label="Close">✕</button></div>
+    <div class="set-grp"><div class="set-lbl">View</div>
+      <div class="seg" role="group" id="setView"><button type="button" data-view="quick">Quick</button><button type="button" data-view="desk">Full</button></div>
+      <small>Quick fits a phone screen: the call, the 15-minute odds, a small chart and live comments. Full has every panel.</small></div>
+    <div class="set-grp"><div class="set-lbl">Fee used for your P&amp;L</div>
+      <div class="seg" role="group" id="setFee"><button type="button" data-fee="0.05">5% polymarket.com</button><button type="button" data-fee="0.11">11% Polymarket US</button></div>
+      <small>Changes only what is shown for your own position and the max price you'd pay with that fee. Calls, their max prices in the record and the paper count always use polymarket.com's 5% fee. Polymarket US charges 0.11 &times; p &times; (1 &minus; p) per share under $10K a month; its prices and price to beat can also differ from polymarket.com's.</small></div>
+    <div class="set-grp"><div class="set-lbl">Time zone for clock times</div>
+      <select id="setTz"><option value="">This device</option><option>America/Los_Angeles</option><option>America/Denver</option><option>America/Chicago</option><option>America/New_York</option><option>UTC</option><option>Europe/London</option><option>Europe/Berlin</option><option>Asia/Dubai</option><option>Asia/Singapore</option><option>Asia/Tokyo</option><option>Australia/Sydney</option></select></div>
+    <div class="set-grp"><div class="set-lbl">Chart</div>
+      <div class="set-row2"><label>Interval<select id="setTf"><option value="30s">30 s</option><option value="1m">1 min</option><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h">1 hour</option></select></label>
+      <label>Candles shown<select id="setBars"><option value="">Fit</option><option>30</option><option>60</option><option>90</option><option>120</option><option>180</option></select></label></div>
+      <div class="set-checks" id="setLayers">
+        <label><input type="checkbox" data-tog="targets"> Price-to-beat lines</label>
+        <label><input type="checkbox" data-tog="lvl"> Support and resistance</label>
+        <label><input type="checkbox" data-tog="ind"> EMA, VWAP, bands, RSI, MACD</label>
+        <label><input type="checkbox" data-tog="ob"> Order blocks</label>
+        <label><input type="checkbox" data-tog="pat"> Pattern tags</label>
+      </div></div>
+    <div class="set-grp"><div class="set-lbl">Panels on the full page</div>
+      <div class="set-checks" id="setPanels">
+        <label><input type="checkbox" data-sec="fcCard"> Where BTC finishes</label>
+        <label><input type="checkbox" data-sec="analysisSec"> Analysis</label>
+        <label><input type="checkbox" data-sec="depthSec"> Depth</label>
+        <label><input type="checkbox" data-sec="marketsSec"> Markets</label>
+      </div></div>
+    <div class="set-grp"><div class="set-lbl">Live comments (Quick view)</div>
+      <label class="set-one"><input type="checkbox" id="setVoice"> Read comments aloud</label>
+      <small>Off by default. On iPhone, speech needs a tap first, and the page must stay open. Comments describe what happened; they never say buy or sell.</small></div>
+    <div class="set-grp"><div class="set-lbl">Stake, wallet address, older model</div>
+      <small>These stay in the This window panel, under Settings. <a href="#window" id="setMore">Go there</a>.</small></div>
+    <p class="sheet-foot">Everything here is saved in this browser only.</p>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="feedSheet" aria-label="Data feeds">
+  <form method="dialog" class="sheet-in">
+    <div class="sheet-h"><h2>Data feeds</h2><button class="icoBtn" value="close" aria-label="Close">✕</button></div>
+    <div class="feed-list" id="feedList"></div>
+    <p class="sheet-foot">Ages update every second while this is open. New calls pause if the Binance price or the Polymarket book is over 10 s old.</p>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261223132640"></script>
-<script src="js/engine.js?v=20261223132640"></script>
-<script src="js/data.js?v=20261223132640"></script>
-<script src="js/preopen.js?v=20261223132640"></script>
-<script src="js/inwin.js?v=20261223132640"></script>
-<script src="js/fade.js?v=20261223132640"></script>
-<script src="js/forecast.js?v=20261223132640"></script>
-<script src="js/rounds.js?v=20261223132640"></script>
-<script src="js/chart.js?v=20261223132640"></script>
-<script src="js/depth.js?v=20261223132640"></script>
-<script src="js/scanner.js?v=20261223132640"></script>
-<script src="js/poly.js?v=20261223132640"></script>
-<script src="js/scalp.js?v=20261223132640"></script>
-<script src="js/ui.js?v=20261223132640"></script>
-<script src="js/app.js?v=20261223132640"></script>
+<script src="js/indicators.js?v=20261223152257"></script>
+<script src="js/engine.js?v=20261223152257"></script>
+<script src="js/data.js?v=20261223152257"></script>
+<script src="js/preopen.js?v=20261223152257"></script>
+<script src="js/inwin.js?v=20261223152257"></script>
+<script src="js/fade.js?v=20261223152257"></script>
+<script src="js/tz.js?v=20261223152257"></script>
+<script src="js/forecast.js?v=20261223152257"></script>
+<script src="js/rounds.js?v=20261223152257"></script>
+<script src="js/chart.js?v=20261223152257"></script>
+<script src="js/depth.js?v=20261223152257"></script>
+<script src="js/scanner.js?v=20261223152257"></script>
+<script src="js/quick.js?v=20261223152257"></script>
+<script src="js/analysis.js?v=20261223152257"></script>
+<script src="js/position.js?v=20261223152257"></script>
+<script src="js/poly.js?v=20261223152257"></script>
+<script src="js/scalp.js?v=20261223152257"></script>
+<script src="js/ui.js?v=20261223152257"></script>
+<script src="js/app.js?v=20261223152257"></script>
 </body>
 </html>

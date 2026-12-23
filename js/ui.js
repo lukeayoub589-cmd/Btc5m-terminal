@@ -8,8 +8,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const px = x => x == null || !Number.isFinite(x) ? '—' : x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-  const hhmmss = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const hhmm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const hhmmss = t => root.TZFMT ? root.TZFMT.hms12(t) : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const hhmm = t => root.TZFMT ? root.TZFMT.hm12(t) : new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const c1 = v => v > 0 ? `${(100 * v).toFixed(1)}¢` : '—';
   const money = v => v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : '−'}$${Math.abs(v).toFixed(2)}`;
   const stakeOf = () => { const v = parseFloat(($('stake') || {}).value); return Number.isFinite(v) && v > 0 ? v : 10; };

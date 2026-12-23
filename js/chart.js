@@ -90,7 +90,7 @@
   const fmtP = p => (fin(p) ? nf2.format(p) : '—');
   const pad2 = n => (n < 10 ? '0' : '') + n;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const hm = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const hm = t => { if (root.TZFMT) return root.TZFMT.hm(t); const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
   const hms = t => { const d = new Date(t); return hm(t) + ':' + pad2(d.getSeconds()); };
   const md = t => { const d = new Date(t); return MON[d.getMonth()] + ' ' + d.getDate(); };
   function fmtUsd(v) {

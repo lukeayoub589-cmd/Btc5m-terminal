@@ -16,6 +16,14 @@ js/preopen.js       separate paper test of pre-open calls at real asks, now and 
 js/inwin.js         in-window model: checks every 10 s from 0:10 to 4:40, calls, their own record (btc5m.inwin.v1)
 js/fade.js          before-open call 2:00 / 1:00 before each open, its own record (btc5m.fade.v1)
 js/forecast.js      finish forecast: likely finish price range (display only, no calls or records)
+js/rounds.js        BTC 15m market (price to beat, odds) and recent 5m/15m results (information only)
+js/chart.js         main chart: 30s-1h, zoom/pan, targets, indicators, order blocks, levels, patterns, pen, forecast fan
+js/depth.js         Binance order book, latest/largest trades, liquidity walls, Polymarket books
+js/scanner.js       Polymarket Up/Down odds across 10 markets (odds only, no calls)
+js/quick.js         Quick view: one phone screen with our call, 15m odds, small chart, flow, live comments, voice
+js/analysis.js      Analysis panels: live odds, chart readings, timeframe agreement, risk watch, walls
+js/position.js      My position: a fill you type in, valued at the live bids after fees (btc5m.position.v1)
+js/tz.js            clock-time formatting for the Settings time zone
 js/ui.js            rendering + canvas chart
 js/app.js           evaluation loop, main card, pre-open calls, scalp wiring, persistence
 ```
@@ -58,6 +66,18 @@ Live check (Dec 22, 12:00-12:50 UTC): every check the published page made in 10 
 Both calls keep their own record of 200 calls, priced at the ask when called, again 600 ms later and again about 12 s later (hand speed). Since Dec 23 the in-window call's prices always come from a book requested after the call (and after the 600 ms / 11 s mark); before that, a book read just before the call, or a request already in flight, could be used. The CSV shows how many ms after the call each book was requested (book_ms_after_call, ms_to_600ms_book). This is a pricing fix, not a model change, so the count continues. Calls are settled by Polymarket's official result (Details → Calls / Before-open calls, with CSV export). The stats line adds P&L for only the calls priced at or under the max, and a 90% range once 20 calls have settled. Unsettled calls are looked up for 3 days. The older before-open model still logs in the background but no longer shows on the card.
 
 The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), the in-window model's chance of UP (with the time of its last check) next to Polymarket's price, and both sides' prices with fees. Binance price, the basis and buy/sell pressure are in its "More" section.
+
+## Rebuild from the Modernbtc recordings (Dec 23)
+
+Luke filmed six recordings of another BTC tool and asked for every part of it in our own version, the chart first and its one-screen "TikTok bot" view most of all. Our design, wording and code; none of their calls, name or art. Feature list and how each was handled: `/mnt/project-files/modernbtc-study/checklist-all-six-recordings.md` (project files).
+
+- **Quick / Full switch** (header, saved in `btc5m.view.v1`). Quick is the default on a phone-sized screen the first time. Quick view (`js/quick.js`): BTC, market condition, our 5m call card (same call and alert as the big card, "Hold to result", today's record, last rounds this page watched, average call time), the 15m market (odds only: no tested 15m rule), a small chart with Last 3 close-up and candle words, 60 s buy/sell bar, live comment box (voice off by default, muted for 8 s when a call alert plays) and liquidity walls. A bar above it shows the before-open call and Open on Polymarket / I bought.
+- **Chart** (`js/chart.js`), **Analysis** (`js/analysis.js`), **Depth**, **Markets**: information only, no calls. Chart readings are labelled as readings, not the reasons for the forecast.
+- **Copied ideas we tested before showing** (all Aug 14-Dec 22 2026, real price 12 s later, 5% fee): "unofficial lean" comments lost 1.0% a bet on 5m (36,895) and 1.1% on 15m (12,454); buying the 75c+ 15m favourite at 8:30/9:30/10:30 lost 1.0% (11,962); an "all readings agree" check added nothing (-0.8% with and without). Shown as information with those results, never as calls.
+- **My position** (`js/position.js`): side, average price and shares typed in by you; sell value = polymarket.com's live bids walked for your share count minus the taker fee; P&L if it settles each way; filed by the official result after the close. No account access.
+- **Settings** (gear): view; fee for display (5% polymarket.com or 11% Polymarket US: changes only your position's P&L and the max price shown; calls, records and the 200-call count always use 5%); time zone; chart interval, candle count and layers (written to `btc5m.chart.v1`); which full-page panels show; voice. Saved in `btc5m.settings.v1`.
+- **Data feeds** (tap the dot/clock in the header): age and source of each feed. **Pop-out window** (Document Picture-in-Picture): Chrome/Edge on a computer only; the button is hidden where the browser lacks it (iPhone).
+- **Left out:** their calls and win rates (no proof; counted a touch of the exit target as a win, no fees), exit targets / "Target hit" (holding beat selling early in our tests), Kalshi (no 5m BTC market; reading it from here not tested), API key / order ticket / auto-trading, language, trial, chat, second-device lock, auto zoom, their art; their Alerts page wasn't visible in the recordings.
 
 ## Where BTC finishes: the forecast card (Dec 23)
 

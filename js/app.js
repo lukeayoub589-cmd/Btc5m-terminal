@@ -324,6 +324,7 @@
   }
   function notify(title, body, hold = 45000) {
     if (!app.alerts) return;
+    try { if (app.qv) app.qv.muteFor(8000); } catch (e) {}
     beep();
     try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
     try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(title, { body, tag: 'btc5m', renotify: true }); n.onclick = () => { window.focus(); n.close(); }; setTimeout(() => n.close(), hold); } } catch (e) {}
@@ -635,7 +636,7 @@
           const rec = I.issue({ t: feed.now(), w: w.start, s, dir: call.dir, pSide: call.pSide, mk: call.mk, edge: call.edge, pUp: ev.pUp, ask: q.ask, price: q.price, fee: q.fee, cost: q.cost, max: I.maxPrice(call.pSide, r), btc: ev.btc, stake: app.stake, feeRate: r });
           if (rec) {
             const side = rec.dir > 0 ? 'UP' : 'DOWN';
-            notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} (past calls like this won ${pct(I.pastWon(rec.pSide).won)}) vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(rec.max)} · closes in ${clock((w.end - feed.now()) / 1000)}`);
+            notify(`BTC 5m: ${side} now`, `Model ${pct(rec.pSide)} (past calls like this won ${pct(I.pastWon(rec.pSide).won)}) vs Polymarket ${cents(rec.mk)} · buy at or under ${cents(dispMaxIn(rec))}${dispFee() !== 0.05 ? ` (${Math.round(100 * dispFee())}% fee)` : ''} · closes in ${clock((w.end - feed.now()) / 1000)}`);
             U.toast(`${side} · model ${pct(rec.pSide)} vs ${cents(rec.mk)} · max ${cents(rec.max)}`);
             rec.bookMs = st.t - tCall; // how long after the decision the call's book was requested (ms)
             // +600 ms price: a book requested at least 600 ms after the call (not one already in flight from before).
@@ -749,7 +750,7 @@
       const q = isNext && app.nextQ && app.nextQ.w === w.end && now - app.nextQ.t < 8000 ? (rec.dir > 0 ? app.nextQ.up : app.nextQ.dn) : null;
       st = rec.dir > 0 ? 'up' : 'down'; word = side;
       txt = isNext
-        ? `Next window ${U.hhmm(rec.w)}: before-open call, unproven. Model ${pct(rec.pSide)}. Buy before the open at or under ${cents(rec.max)}${q ? ` (now ${cents(q.price)}${q.price > rec.max ? ', too high: skip' : ''})` : ''}. Opens in ${clock(w.remaining)}.`
+        ? `Next window ${U.hhmm(rec.w)}: before-open call, unproven. Model ${pct(rec.pSide)}. Buy before the open at or under ${cents(dispMaxFd(rec))}${dispFee() !== 0.05 ? ` (${Math.round(100 * dispFee())}% fee)` : ''}${q ? ` (now ${cents(q.price)}${q.price > dispMaxFd(rec) ? ', too high: skip' : ''})` : ''}. Opens in ${clock(w.remaining)}.`
         : `This window's before-open call (unproven): ${side} at ${rec.cost != null ? cents1(rec.cost) : '—'} incl. fee, made ${rec.lead}:00 before the open. Settles in ${clock(w.remaining)}.`;
       // Two models can disagree on the same window: say which is newer instead of leaving two opposite calls unexplained.
       const iw = !isNext ? I.forWindow(w.start, false) : null;
@@ -839,6 +840,11 @@
   const cents = x => x == null || !Number.isFinite(x) ? '—' : `${(100 * x).toFixed(0)}¢`;
   const cents1 = x => x == null || !Number.isFinite(x) ? '—' : `${(100 * x).toFixed(1)}¢`;
   const winLbl = (s) => `${U.hhmm(s)}–${U.hhmm(s + W5)} window`;
+  // Fee shown to the user (Settings: 5% polymarket.com or 11% Polymarket US). Display only: calls, their saved max
+  // prices and the paper record always use the market's own fee schedule.
+  const dispFee = () => (app.set && app.set.fee === 0.11 ? 0.11 : 0.05);
+  const dispMaxIn = rec => dispFee() === 0.05 || rec.pSide == null ? rec.max : I.maxPrice(rec.pSide, dispFee());
+  const dispMaxFd = rec => dispFee() === 0.05 || rec.pSide == null ? rec.max : FD.maxPrice(rec.pSide, dispFee());
   const clock = s => E.fmtClock(Math.ceil(Math.max(0, s)));
 
   function timerText(w) {
@@ -879,14 +885,15 @@
       const mkNow = ev && !ev.err ? (rec.dir > 0 ? ev.mu : 1 - ev.mu) : null;
       C.state = rec.dir > 0 ? 'up' : 'down'; C.word = side; C.dir = rec.dir;
       C.forTxt = `${winLbl(w.start)} · settles in ${clock(w.remaining)}`;
-      const chase = q && rec.max != null && q.price > rec.max;
+      const dmax = dispMaxIn(rec);
+      const chase = q && dmax != null && q.price > dmax;
       const past = I.pastWon(rec.pSide);
       C.why = `Called at ${clock(rec.s)}: model ${pct(rec.pSide)} vs Polymarket's 10-second average ${cents(rec.mk)} plus the fee. In past tests, calls at this level won ${pct(past.won)}.`
         + (pNow != null && pNow < rec.pSide - 0.1 ? ` The model now says ${pct(pNow)}.` : '')
-        + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(rec.max)}.`)
+        + (chase ? ` ${side} now costs ${cents(q.price)}, above the max: don't chase.` : ` Buy at or under ${cents(dmax)}${dispFee() !== 0.05 ? ` (max at the ${Math.round(100 * dispFee())}% fee)` : ''}.`)
         + (q && q.cost != null ? ` At ${cents(q.price)} plus the fee you need ${pct(q.cost)} wins to break even.` : '');
       C.tags = [`Called at ${clock(rec.s)}`, `Gap ${pts(rec.edge)}`];
-      C.max = rec.max; C.now = q ? q.price : null;
+      C.max = dmax; C.now = q ? q.price : null; C.pSide = rec.pSide; C.recMax = rec.max;
       C.grid = [
         ['Model chance: at call / now', `${pct(rec.pSide)} / ${pct(pNow)}`],
         ['Past calls at this level won', `${pct(past.won)} of ${past.n.toLocaleString('en-US')}`],
@@ -1032,7 +1039,8 @@
     $('mMaxBox').hidden = !isCall || C.max == null;
     $('mMaxLbl').textContent = C.maxName || C.maxLbl || (app.mode === 'scalp' ? 'Max entry' : 'Max price');
     $('mMax').textContent = C.maxLbl ? cents1(C.max) : cents(C.max);
-    $('mNow').textContent = C.now != null ? `now ${cents1(C.now)}` : '';
+    $('mNow').textContent = (C.now != null ? `now ${cents1(C.now)}` : '') + (C.recMax != null && dispFee() !== 0.05 ? `${C.now != null ? ' · ' : ''}${Math.round(100 * dispFee())}% fee (5%: ${cents(C.recMax)})` : '');
+    if (C.recMax != null && dispFee() !== 0.05) $('mMaxLbl').textContent = `Max price (${Math.round(100 * dispFee())}% fee)`;
     $('mMax').className = 'num ' + (C.maxLbl || C.max == null || C.now == null ? '' : C.now <= C.max - 0.02 ? 'ok' : C.now <= C.max ? 'near' : 'over');
     $('mGrid').hidden = !isCall || !C.grid.length;
     $('mGrid').innerHTML = C.grid.map(([k, v]) => `<div><span>${U.esc(k)}</span><b class="num">${U.esc(v)}</b></div>`).join('');
@@ -1049,7 +1057,7 @@
     $('mBarL').style.marginLeft = app.mode === 'standard' ? '' : '0';
     $('mPaper').textContent = U.paperLine(app.mode, mgr, S, feed.isDemo());
     $('actBtn').href = C.link ? `https://polymarket.com/event/${C.link}` : 'https://polymarket.com/crypto/5M';
-    $('iEntered').hidden = !(C.buttons && C.buttons.entered);
+    $('iEntered').hidden = app.mode === 'scalp' ? !(C.buttons && C.buttons.entered) : (feed.isDemo() || !!(window.POSITION && POSITION.state.pos && POSITION.state.pos.w === w.start));
     $('iSold').hidden = !(C.buttons && C.buttons.sold);
     // Header countdown for the next window's call (last 30 s).
     const hn = $('hdrNext'), lk = app.readyLock && app.readyLock.w === w.end ? app.readyLock.ev : null;
@@ -1124,7 +1132,7 @@
     $('realPx').value = ''; $('realSh').value = '';
     $('realPx').focus();
   }
-  $('iEntered').addEventListener('click', () => openForm('entered'));
+  $('iEntered').addEventListener('click', () => { if (app.mode === 'scalp') openForm('entered'); else if (app.openPos) app.openPos('new'); });
   $('iSold').addEventListener('click', () => openForm('sold'));
   $('realCancel').addEventListener('click', () => { $('realForm').hidden = true; });
   $('realForm').addEventListener('submit', e => {
@@ -1294,17 +1302,372 @@
       { text: `Polymarket ${pct(ev.mu)}`, explain: "Polymarket's own price for UP at the same check (10-second average of the order-book mid)." },
     ];
   }
-  try {
-    if (window.CHART) app.chart = CHART.create($('chartMount'), { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, calls: chartCalls, chips: chartChips });
-  } catch (e) { console.error('chart', e); }
+  const chartOpts = { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, calls: chartCalls, chips: chartChips };
+  function makeChart() { if (app.chart || !window.CHART) return; try { app.chart = CHART.create($('chartMount'), chartOpts); } catch (e) { console.error('chart', e); } }
+  function killChart() { if (!app.chart) return; try { app.chart.destroy(); } catch (e) {} app.chart = null; $('chartMount').textContent = ''; }
   try { if (window.DEPTH) { app.depth = DEPTH.create($('depthMount'), { polyBook: dir => market.sideBook(dir), now: () => feed.now() }); app.depth.start(); } } catch (e) { console.error('depth', e); }
   try {
     if (window.SCANNER) {
       app.scan = SCANNER.create($('scanMount'), { now: () => feed.now(), ourCall: () => { const r = I.forWindow(E.windowInfo(feed.now()).start, false); return r ? { dir: r.dir, label: `${r.dir > 0 ? 'UP' : 'DOWN'} call` } : null; } });
-      app.scan.start();
     }
   } catch (e) { console.error('scanner', e); }
   try { if (window.ROUNDS) ROUNDS.start(() => feed.now()); } catch (e) { console.error('rounds', e); }
+  // ---------------------------------------------------------------- Dec 23: Quick view, analysis, my position, settings, feeds, pop-out
+  // All information only: nothing below makes a call, changes a rule, sends an alert of its own or touches a wallet.
+  const SET_KEY = 'btc5m.settings.v1', VIEW_KEY = 'btc5m.view.v1';
+  const lsJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const lsW = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  app.set = Object.assign({ tz: '', fee: 0.05, hide: {} }, lsJ(SET_KEY) || {});
+  if (app.set.fee !== 0.11) app.set.fee = 0.05;
+  if (!app.set.hide || typeof app.set.hide !== 'object') app.set.hide = {};
+  const saveSet = () => lsW(SET_KEY, app.set);
+  const TZ = window.TZFMT || { hms: t => new Date(t).toLocaleTimeString(), dayKey: t => new Date(t).toDateString(), zoneLabel: () => 'this device', set() {} };
+  TZ.set(app.set.tz);
+  const f2 = v => Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd2 = v => v == null || !Number.isFinite(v) ? '—' : `${v < 0 ? '−' : ''}$${f2(v)}`;
+  const sgnUsd = v => v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : '−'}$${f2(v)}`;
+  const curW = () => E.windowInfo(feed.now());
+  const curEv = () => { const w = curW(); return app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null; };
+  const bookMid = b => b && b.bid != null && b.ask != null ? (b.bid + b.ask) / 2 : null;
+
+  // ---- data the quick view and the analysis panels read (each returns null when it has nothing)
+  function odds5() {
+    if (feed.isDemo() || market.state.wStart !== curW().start) return null;
+    const u = market.sideBook(1), d = market.sideBook(-1);
+    if (!u || !d) return null;
+    const up = bookMid(u), dn = bookMid(d);
+    return { up, dn, upBid: u.bid, upAsk: u.ask, dnBid: d.bid, dnAsk: d.ask, oneSided: up == null || dn == null, t: u.t };
+  }
+  function call5() {
+    if (feed.isDemo()) return null;
+    const now = feed.now(), w = E.windowInfo(now), el = (now - w.start) / 1000, rec = I.forWindow(w.start, false);
+    const base = { start: w.start, end: w.end };
+    if (rec) return { ...base, state: 'called', word: rec.dir > 0 ? 'UP' : 'DOWN', dir: rec.dir, calledAt: rec.s, t: rec.t, price: rec.price, max: dispMaxIn(rec) };
+    return { ...base, state: el < 10 ? 'waiting' : el > 281 ? 'done' : 'checking', word: 'WAIT', dir: 0 };
+  }
+  function today5() {
+    const k = TZ.dayKey(feed.now());
+    const hs = I.state.history.filter(h => !h.demo && TZ.dayKey(h.t) === k);
+    const done = hs.filter(h => h.result === 'win' || h.result === 'loss');
+    return { calls: hs.length, wins: done.filter(h => h.result === 'win').length, losses: done.filter(h => h.result === 'loss').length, pnl: done.reduce((a, h) => a + (h.pnlPerDollar || 0), 0), open: hs.filter(h => h.result == null).length };
+  }
+  // Last 8 finished windows that this page watched to the end (or called). Windows the page didn't see are left out.
+  function rounds5() {
+    const w0 = curW().start, res = (window.ROUNDS && ROUNDS.results('5m')) || new Map(), out = [];
+    for (let k = 1; k <= 12 && out.length < 8; k++) {
+      const w = w0 - k * W5, rec = I.forWindow(w, false);
+      let outcome = res.get(w) ?? null;
+      if (outcome == null && rec && (rec.result === 'win' || rec.result === 'loss')) outcome = rec.result === 'win' ? rec.dir : -rec.dir;
+      if (rec) out.push({ w, kind: 'call', dir: rec.dir, result: rec.result, outcome });
+      else if (inwDone.has(`${w}:280`)) out.push({ w, kind: 'pass', outcome });
+    }
+    return out;
+  }
+  function avgLock5() {
+    const xs = I.state.history.filter(h => !h.demo && Number.isFinite(h.s)).map(h => h.s);
+    return xs.length >= 3 ? med(xs) : null;
+  }
+  function fcQuick() {
+    const ev = curEv(), w = curW(), fc = app.fc && app.fc.w === w.start && !app.fc.err ? app.fc : null;
+    if (!ev && !fc) return null;
+    return { pUp: ev ? ev.pUp : null, s: ev ? ev.s : fc.s, ...(fc ? { lo80: fc.lo80, lo50: fc.lo50, mid: fc.mid, hi50: fc.hi50, hi80: fc.hi80 } : {}) };
+  }
+  const walls = () => app.depth && app.depth.state ? app.depth.state.walls : null;
+  const flow = () => app.chart && app.chart.flow && app.chart.flow.t ? app.chart.flow : null;
+  const qOpts = {
+    now: () => feed.now(),
+    btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clNow() },
+    basis: () => feed.isDemo() ? null : tbOr(),
+    call5, ptb5: () => feed.isDemo() ? null : currentPtb(), odds5, today5, rounds5, avgLock5, forecast: fcQuick,
+    m15: () => window.ROUNDS ? ROUNDS.m15 : null, rounds15: () => window.ROUNDS ? ROUNDS.results('15m') : null, walls, flow,
+  };
+  const anOpts = {
+    now: () => feed.now(), w5: () => { const w = curW(); return { start: w.start, end: w.end }; },
+    live: () => app.livePx ?? (app.data && app.data.price), chainlink: () => feed.isDemo() ? null : clNow(),
+    ptb5: () => feed.isDemo() ? null : currentPtb(),
+    forecast: () => { const ev = curEv(); return ev ? { pUp: ev.pUp, s: ev.s, mu: ev.mu } : null; },
+    odds5, m15: () => window.ROUNDS ? ROUNDS.m15 : null, walls, flow, sig: () => { const ev = curEv(); return ev ? ev.sig : null; },
+  };
+  function makeAnalysis() { if (app.an || !window.ANALYSIS) return; try { app.an = ANALYSIS.create($('analysisMount'), anOpts); } catch (e) { console.error('analysis', e); } }
+  function killAnalysis() { if (!app.an) return; try { app.an.destroy(); } catch (e) {} app.an = null; $('analysisMount').textContent = ''; }
+
+  // ---- panels shown on the full page (Settings)
+  const PANELS = ['fcCard', 'analysisSec', 'depthSec', 'marketsSec'];
+  function syncPanels() {
+    for (const id of PANELS) { const el = $(id); if (el) el.hidden = !!app.set.hide[id]; }
+    document.querySelectorAll('.jump a').forEach(a => { const id = (a.getAttribute('href') || '').slice(1); if (PANELS.includes(id)) a.hidden = !!app.set.hide[id]; });
+    const desk = app.view === 'desk';
+    if (desk && !app.set.hide.analysisSec) makeAnalysis(); else killAnalysis();
+    if (app.scan) { if (desk && !app.set.hide.marketsSec) app.scan.start(); else app.scan.stop(); }
+  }
+
+  // ---- Quick / Full view. Quick is the default on a phone-sized screen the first time; the choice is then saved.
+  const phoneSized = () => window.matchMedia && matchMedia('(max-width: 760px)').matches;
+  app.view = ((lsJ(VIEW_KEY) || {}).v) || (phoneSized() ? 'quick' : 'desk');
+  function placePos() {
+    const form = $('posForm'), card = $('posCard');
+    if (app.view === 'quick') { $('qBar').after(form); $('quickMount').after(card); }
+    else { document.querySelector('.call-wrap').after(form); form.after(card); }
+  }
+  function setView(v, save) {
+    app.view = v === 'quick' ? 'quick' : 'desk';
+    if (save) lsW(VIEW_KEY, { v: app.view });
+    document.body.classList.toggle('quick', app.view === 'quick');
+    $('quickWrap').hidden = app.view !== 'quick';
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === app.view)));
+    placePos();
+    if (app.view === 'quick') {
+      killChart(); killAnalysis(); if (app.scan) app.scan.stop();
+      if (!app.qv && window.QUICK) { try { app.qv = QUICK.create($('quickMount'), qOpts); } catch (e) { console.error('quick', e); } }
+    } else {
+      if (app.qv) { try { app.qv.destroy(); } catch (e) {} app.qv = null; $('quickMount').textContent = ''; }
+      makeChart(); syncPanels();
+    }
+    setHdrH(); renderQuickBar(); renderPos();
+  }
+  document.querySelectorAll('.view-seg [data-view], #setView [data-view]').forEach(b => b.addEventListener('click', () => { setView(b.dataset.view, true); window.scrollTo(0, 0); }));
+
+  // ---- quick bar: the before-open call (same text as the call card) and links
+  function renderQuickBar() {
+    if (app.view !== 'quick') return;
+    const pre = $('mPre'), on = !pre.hidden && $('mPreTxt').textContent.trim();
+    $('qPre').dataset.state = on ? pre.dataset.state || 'none' : 'none';
+    $('qPreWord').textContent = on && !$('mPreWord').hidden ? $('mPreWord').textContent : '';
+    $('qPreTxt').textContent = on ? $('mPreTxt').textContent : 'Before-open call: none for the next window yet.';
+    $('qOpen').href = $('actBtn').href;
+    const p = window.POSITION && POSITION.state.pos;
+    $('qBought').textContent = p ? 'My position ↓' : 'I bought';
+  }
+  $('qBought').addEventListener('click', () => { if (window.POSITION && POSITION.state.pos) $('posCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); else openPos('new'); });
+
+  // ---- my position (POSITION in js/position.js): typed in by the user, valued at the live bids
+  const PS = window.POSITION;
+  let posMode = null, posSide = 1, delArm = 0;
+  function paintSide() { document.querySelectorAll('#posSideSeg [data-side]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.side === posSide))); }
+  document.querySelectorAll('#posSideSeg [data-side]').forEach(b => b.addEventListener('click', () => { posSide = +b.dataset.side; paintSide(); posHint(); }));
+  function posHint() {
+    const w = curW(), q = market.state.wStart === w.start ? market.quote(posSide) : null;
+    $('posPx').placeholder = q && q.ask != null ? `ask now ${(100 * q.ask).toFixed(1)}` : '';
+  }
+  function openPos(mode) {
+    if (!PS) return;
+    const p = PS.state.pos, w = curW();
+    if ((mode === 'sold' || mode === 'edit') && !p) return;
+    posMode = mode; delArm = 0; $('posDel').textContent = 'Remove';
+    const f = $('posForm'); f.hidden = false;
+    if (mode === 'sold') {
+      $('posFormH').textContent = `What you sold · your ${p.dir > 0 ? 'UP' : 'DOWN'} shares`;
+      $('posSideSeg').hidden = true;
+      const b = market.state.wStart === p.w ? market.sideBook(p.dir) : null;
+      $('posPx').value = ''; $('posPx').placeholder = b && b.bid != null ? `bid now ${(100 * b.bid).toFixed(1)}` : '';
+      $('posSh').value = String(p.shares);
+    } else {
+      const rec = I.forWindow(w.start, false);
+      posSide = mode === 'edit' ? p.dir : rec ? rec.dir : posSide;
+      $('posFormH').textContent = mode === 'edit' ? 'Edit your fill' : `What you bought · ${winLbl(w.start)}`;
+      $('posSideSeg').hidden = false; paintSide();
+      $('posPx').value = mode === 'edit' ? (100 * p.px).toFixed(1) : '';
+      $('posSh').value = mode === 'edit' ? String(p.shares) : '';
+      posHint();
+    }
+    f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  app.openPos = openPos;
+  $('posCancel').addEventListener('click', () => { $('posForm').hidden = true; });
+  $('posSold').addEventListener('click', () => openPos('sold'));
+  $('posEdit').addEventListener('click', () => openPos('edit'));
+  $('posDel').addEventListener('click', () => {
+    if (!PS || !PS.state.pos) return;
+    if (Date.now() - delArm > 4000) { delArm = Date.now(); $('posDel').textContent = 'Tap again to remove'; return; }
+    PS.clear(); delArm = 0; $('posDel').textContent = 'Remove'; renderPos(); renderMain(); renderQuickBar();
+  });
+  $('posForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!PS) return;
+    const px = parseFloat($('posPx').value) / 100, sh = parseFloat($('posSh').value);
+    if (!(px > 0 && px < 1 && sh > 0)) return;
+    const w = curW(), r = dispFee();
+    if (posMode === 'sold') {
+      const p = PS.state.pos; if (!p) return;
+      const q = Math.min(sh, p.shares);
+      const paid = q * p.px * (1 + r * (1 - p.px)), got = q * px * (1 - r * (1 - px));
+      PS.state.done.push({ ...p, shares: q, result: 'sold', exitPx: px, pnl: got - paid, feeRate: r, settledAt: Date.now() });
+      if (p.shares - q > 1e-6) p.shares = +(p.shares - q).toFixed(4); else PS.state.pos = null;
+      PS.save();
+      U.toast(`Saved: sold ${q} shares at ${cents1(px)}, ${sgnUsd(got - paid)} after fees`);
+    } else if (posMode === 'edit') { Object.assign(PS.state.pos, { dir: posSide, px, shares: sh }); PS.save(); }
+    else PS.set({ dir: posSide, px, shares: sh, w: w.start, end: w.end, slug: market.state.market && market.state.market.slug });
+    $('posForm').hidden = true; renderPos(); renderMain(); renderQuickBar(); renderToday();
+  });
+  function renderPos() {
+    const card = $('posCard'), p = PS && PS.state.pos;
+    if (!p) { card.hidden = true; return; }
+    card.hidden = false;
+    const now = feed.now(), r = dispFee(), side = p.dir > 0 ? 'UP' : 'DOWN', left = (p.end - now) / 1000;
+    const live = left > 0 && market.state.wStart === p.w;
+    const book = live ? market.sideBook(p.dir) : null;
+    const v = PS.value(p, book, r);
+    $('posTag').textContent = left > 0 ? `${side} · ${winLbl(p.w)} · ${clock(left)} left` : `${side} · ${winLbl(p.w)} · waiting for Polymarket's result`;
+    $('posFee').textContent = r === 0.11 ? 'fee 11% (Polymarket US)' : 'fee 5% (polymarket.com)';
+    const cell = (k, b, sm, big) => `<div${big ? ' class="big"' : ''}><span>${U.esc(k)}</span><b>${U.esc(b)}</b>${sm ? `<small>${U.esc(sm)}</small>` : ''}</div>`;
+    const sellTxt = v.sellNet != null ? cell('Sell now at the bids', usd2(v.sellNet), `avg bid ${cents1(v.bid)} · after ${usd2(v.sellFee)} fee${v.short > 0 ? ` · only ${(p.shares - v.short).toFixed(1)} sh bid` : ''}`)
+      : cell('Sell now at the bids', '—', left <= 0 ? 'window closed' : live ? 'no bids in the book' : 'book not loaded');
+    const pnlPct = v.pnlNow != null ? v.pnlNow / (v.paid * ((p.shares - (v.short || 0)) / p.shares)) : null;
+    $('posGrid').innerHTML = [
+      cell('You hold', `${side} · ${p.shares} sh`, `at ${cents1(p.px)} · paid ${usd2(v.paid)} incl. ${usd2(v.buyFee)} fee`),
+      sellTxt,
+      cell('P&L if you sell now', v.pnlNow != null ? sgnUsd(v.pnlNow) : '—', pnlPct != null ? `${pnlPct >= 0 ? '+' : '−'}${Math.abs(100 * pnlPct).toFixed(1)}% on what you paid` : '', true),
+      cell('If it settles', `${side} wins ${sgnUsd(v.ifWin)}`, `${side} loses ${sgnUsd(v.ifLose)}`),
+    ].join('');
+    const cl = clNow(), ptb = currentPtb(), d = cl != null && ptb && ptb.w === p.w ? cl - ptb.v : null;
+    $('posNote').textContent = `${d != null && left > 0 ? `BTC is ${usd2(Math.abs(d))} ${d >= 0 ? 'above' : 'below'} the price to beat (Chainlink estimate). ` : ''}Sell value walks polymarket.com's live bids for your share count, minus the taker fee (${r} × p × (1 − p) per share). Polymarket US prices can differ. The page never tells you when to sell.`;
+  }
+  if (PS) {
+    setInterval(() => {
+      if (feed.isDemo() || !PS.state.pos) return;
+      PS.settle(w => market.result(w), feed.now(), dispFee()).then(ch => {
+        if (!ch) return;
+        const d = PS.state.done[PS.state.done.length - 1];
+        U.toast(`Your ${d.dir > 0 ? 'UP' : 'DOWN'} position ${d.result === 'win' ? 'won' : 'lost'}: ${sgnUsd(d.pnl)} after fees`);
+        renderPos(); renderMain(); renderQuickBar(); renderToday();
+      }).catch(() => {});
+    }, 20000);
+  }
+
+  // ---- today and the last rounds, at the top of the track record
+  function renderToday() {
+    const t = today5(), r = rounds5(), k = TZ.dayKey(feed.now());
+    const mine = PS ? PS.state.done.filter(d => d.settledAt && TZ.dayKey(d.settledAt) === k) : [];
+    const myPnl = mine.reduce((a, d) => a + (d.pnl || 0), 0);
+    const chip = x => {
+      if (x.kind !== 'call') return `<span class="chip2" title="${U.esc(U.hhmm(x.w))} window: no call">Pass</span>`;
+      const d = x.dir > 0 ? 'UP' : 'DOWN', res = x.result === 'win' ? ' ✓' : x.result === 'loss' ? ' ✗' : ' …';
+      return `<span class="chip2 ${x.result === 'win' ? 'win' : x.result === 'loss' ? 'loss' : ''}" title="${U.esc(U.hhmm(x.w))} window: ${d} call${x.result === 'win' ? ', won' : x.result === 'loss' ? ', lost' : ''}">${d}${res}</span>`;
+    };
+    $('recToday').innerHTML = `<span>In-window calls today <small>(${U.esc(TZ.zoneLabel())})</small>: <b>${t.calls ? `${t.wins}W · ${t.losses}L${t.open ? ` · ${t.open} open` : ''}${t.wins + t.losses ? ` · ${sgnUsd(t.pnl)} per $1 a call` : ''}` : 'none yet'}</b></span>`
+      + `<span>Last rounds this page watched: ${r.length ? `<span class="chips">${r.map(chip).join('')}</span>` : '<b>none yet</b>'}</span>`
+      + `<span>Your positions today: <b>${mine.length ? `${mine.length} · ${sgnUsd(myPnl)} after fees` : 'none'}</b></span>`;
+  }
+
+  // ---- data feeds sheet
+  const ageTxt = s => !Number.isFinite(s) ? 'no data' : s < 1.5 ? 'now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
+  function renderFeeds() {
+    const now = feed.now(), a = feedAges(now), ptb = currentPtb(), tb = twapBasis(), m = window.ROUNDS && ROUNDS.m15, ds = app.depth && app.depth.state, ev = app.inw, w = curW();
+    const src = { chainlink: 'official, from Polymarket', polymarket: 'from Polymarket\'s live page', estimate: 'estimate', sim: 'simulated' };
+    const rows = [
+      ['Binance BTC price', a.trade < 10, ageTxt(a.trade), 'Live price and 1-second candles, data-api.binance.vision.'],
+      ['Polymarket 5m order book', a.book < 10, market.state.ok ? ageTxt(a.book) : (market.state.err || 'not loaded'), market.state.market ? market.state.market.slug : ''],
+      ['Price to beat', !!ptb && ptb.src !== 'estimate', ptb ? (src[ptb.src] || ptb.src) : 'not yet', ptb ? `${usd2(ptb.v)}${ptb.src === 'estimate' ? `, estimated from Binance until Polymarket publishes it (about ±${usd2(ptb.err)})` : ''}` : 'Polymarket publishes it about 30–40 s after the open.'],
+      ['Chainlink estimate', !!tb && tb.n >= 5, tb ? `${tb.n} windows` : 'collecting', tb ? `Binance minus ${usd2(tb.med)}, the median gap over recent windows. Polymarket settles on Chainlink.` : 'Needs 5 finished windows.'],
+      ['Polymarket 15m market', !!(m && m.t && now - m.t < 15000), m && m.t ? ageTxt((now - m.t) / 1000) : (m && m.err) || 'not loaded', m && m.slug ? m.slug : ''],
+      ['Binance order book (walls)', !!(ds && ds.t && now - ds.t < 10000), ds && ds.t ? ageTxt((now - ds.t) / 1000) : 'not loaded', 'Depth panel and the wall row in Quick view.'],
+      ['In-window model', !!(ev && !ev.err && ev.w === w.start), ev && ev.w === w.start ? (ev.err ? 'check skipped' : `last check ${clock(ev.s)}`) : 'waiting', ev && ev.w === w.start && ev.err ? ev.err : 'Checks every 10 s from 0:10 to 4:40.'],
+    ];
+    $('feedList').innerHTML = rows.map(([k, ok, v, sm]) => `<div class="feed-row" data-ok="${ok ? 1 : 0}"><i class="fd"></i><b>${U.esc(k)}</b><span>${U.esc(v)}</span>${sm ? `<small>${U.esc(sm)}</small>` : ''}</div>`).join('');
+  }
+  const feedSheet = $('feedSheet'), setSheet = $('setSheet');
+  const openSheet = d => { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } };
+  for (const d of [feedSheet, setSheet]) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  $('feed').addEventListener('click', () => { renderFeeds(); openSheet(feedSheet); });
+  $('feed').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); renderFeeds(); openSheet(feedSheet); } });
+
+  // ---- settings sheet
+  const CH_KEY = 'btc5m.chart.v1', CH_TOG = { targets: true, ind: false, ob: false, lvl: true, pat: false };
+  function fillSettings() {
+    document.querySelectorAll('#setView [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === app.view)));
+    document.querySelectorAll('#setFee [data-fee]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.fee === app.set.fee)));
+    $('setTz').value = app.set.tz || '';
+    const cs = lsJ(CH_KEY) || {};
+    $('setTf').value = cs.tf || '1m';
+    $('setBars').value = cs.bars ? String(cs.bars) : '';
+    const tog = Object.assign({}, CH_TOG, cs.tog || {});
+    document.querySelectorAll('#setLayers [data-tog]').forEach(c => { c.checked = !!tog[c.dataset.tog]; });
+    document.querySelectorAll('#setPanels [data-sec]').forEach(c => { c.checked = !app.set.hide[c.dataset.sec]; });
+    $('setVoice').checked = app.qv ? !!app.qv.voiceOn : !!((lsJ('btc5m.quick.v1') || {}).voice);
+  }
+  $('setBtn').addEventListener('click', () => { fillSettings(); openSheet(setSheet); });
+  document.querySelectorAll('#setFee [data-fee]').forEach(b => b.addEventListener('click', () => {
+    app.set.fee = +b.dataset.fee === 0.11 ? 0.11 : 0.05; saveSet(); fillSettings();
+    renderMain(); renderFade(); renderPos();
+    U.toast(app.set.fee === 0.11 ? 'Showing the 11% Polymarket US fee for max prices and your P&L' : 'Showing polymarket.com\'s 5% fee');
+  }));
+  $('setTz').addEventListener('change', () => {
+    app.set.tz = $('setTz').value; saveSet(); TZ.set(app.set.tz);
+    renderMain(); renderFade(); renderInwRecords(); renderFadeRecords(); renderRecords(); renderToday(); if (app.chart) app.chart.redraw();
+  });
+  function chartSave(fn) {
+    const cs = lsJ(CH_KEY) || {}; fn(cs); lsW(CH_KEY, cs);
+    if (app.chart) { killChart(); makeChart(); }
+  }
+  $('setTf').addEventListener('change', () => chartSave(cs => { cs.tf = $('setTf').value; }));
+  $('setBars').addEventListener('change', () => chartSave(cs => { cs.bars = $('setBars').value ? +$('setBars').value : null; }));
+  document.querySelectorAll('#setLayers [data-tog]').forEach(c => c.addEventListener('change', () => chartSave(cs => { cs.tog = Object.assign({}, CH_TOG, cs.tog || {}, { [c.dataset.tog]: c.checked }); })));
+  document.querySelectorAll('#setPanels [data-sec]').forEach(c => c.addEventListener('change', () => { app.set.hide[c.dataset.sec] = !c.checked; saveSet(); if (app.view === 'desk') syncPanels(); }));
+  $('setVoice').addEventListener('change', () => {
+    const on = $('setVoice').checked;
+    if (app.qv) app.qv.voiceOn = on;
+    else { const q = lsJ('btc5m.quick.v1') || {}; q.voice = on; lsW('btc5m.quick.v1', q); }
+  });
+  $('setMore').addEventListener('click', e => {
+    e.preventDefault(); setSheet.close();
+    if (app.view === 'quick') setView('desk', true);
+    const d = document.querySelector('#window .pm-settings'); if (d) d.open = true;
+    setTimeout(() => (d || $('window')).scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  });
+
+  // ---- pop-out mini window (Document Picture-in-Picture: Chrome and Edge on a computer; not available on iPhone)
+  let pipWin = null;
+  const PIP_CSS = `body{margin:0;background:#07080c;color:#f4f5f8;font:14px/1.35 Inter,system-ui,-apple-system,sans-serif}
+    .pp{display:grid;gap:4px;padding:12px 14px}.pw{font:800 40px/1 Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em;color:#fbbf24}
+    .pp[data-state=up] .pw{color:#34d399}.pp[data-state=down] .pw{color:#fb7185}.pt{font-size:13px;color:#a9afbd}
+    .ps{font-size:14px;font-variant-numeric:tabular-nums}.pb{font-size:12.5px;color:#a9afbd}`;
+  if ('documentPictureInPicture' in window) $('pipBtn').hidden = false;
+  $('pipBtn').addEventListener('click', async () => {
+    if (pipWin) { try { pipWin.close(); } catch (e) {} pipWin = null; return; }
+    try {
+      pipWin = await window.documentPictureInPicture.requestWindow({ width: 320, height: 180 });
+      const d = pipWin.document, st = d.createElement('style');
+      st.textContent = PIP_CSS; d.head.appendChild(st);
+      d.body.innerHTML = '<div class="pp" id="pp"><div class="pw" id="ppWord">—</div><div class="pt" id="ppT">—</div><div class="ps" id="ppS"></div><div class="pb" id="ppB"></div></div>';
+      pipWin.addEventListener('pagehide', () => { pipWin = null; });
+      renderPip();
+    } catch (e) { pipWin = null; U.toast('The pop-out window is not available in this browser.'); }
+  });
+  function renderPip() {
+    if (!pipWin) return;
+    const d = pipWin.document, g = id => d.getElementById(id);
+    if (!g('pp')) return;
+    const w = curW(), rec = I.forWindow(w.start, false), cl = clNow(), ptb = currentPtb();
+    g('pp').dataset.state = $('mainCard').dataset.state;
+    g('ppWord').textContent = $('mWord').textContent;
+    g('ppT').textContent = `${clock(w.remaining)} left · ${winLbl(w.start)}`;
+    g('ppS').textContent = cl != null ? `BTC ${U.px(cl)}${ptb ? ` · ${usd2(Math.abs(cl - ptb.v))} ${cl >= ptb.v ? 'above' : 'below'} the price to beat` : ''}` : '';
+    g('ppB').textContent = rec ? `Buy at or under ${cents(dispMaxIn(rec))}` : (!$('mPre').hidden ? $('mPreTxt').textContent : '');
+  }
+
+  // ---- header height (sticky section tabs sit under it) and section highlight
+  function setHdrH() { const h = document.querySelector('header.bar'); if (h) document.documentElement.style.setProperty('--hdrH', `${h.offsetHeight}px`); }
+  window.addEventListener('resize', setHdrH);
+  const jumpLinks = [...document.querySelectorAll('.jump a')];
+  function spy() {
+    if (app.view !== 'desk') return;
+    const y = (document.querySelector('header.bar').offsetHeight || 0) + 70;
+    let on = null;
+    for (const a of jumpLinks) { const el = $(a.getAttribute('href').slice(1)); if (el && !el.hidden && el.getBoundingClientRect().top <= y) on = a; }
+    jumpLinks.forEach(a => a.classList.toggle('on', a === on));
+  }
+  window.addEventListener('scroll', () => requestAnimationFrame(spy), { passive: true });
+
+  // ---- one-second refresh for the pieces above (the quick view refreshes itself)
+  let todayTick = 0;
+  setInterval(() => {
+    $('hdrClock').textContent = TZ.hms(feed.now());
+    try { if (app.an) app.an.render(); } catch (e) { console.error('analysis', e); }
+    try { renderQuickBar(); renderPos(); renderPip(); } catch (e) { console.error(e); }
+    if (feedSheet.open) renderFeeds();
+    if (++todayTick % 5 === 1) { try { renderToday(); } catch (e) { console.error(e); } }
+  }, 1000);
+  setView(app.view, false);
   if (location.hash !== '#demo') {
     market.history(20).catch(() => {}); setInterval(() => market.history(6).catch(() => {}), 5 * 60e3);
     const w0 = E.windowInfo(Date.now()).start;
