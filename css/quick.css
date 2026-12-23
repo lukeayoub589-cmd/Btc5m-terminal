@@ -216,6 +216,7 @@
   .qv-r b { font-size: 10.5px; }
   .qv-seg button, .qv-btn { padding: 0 5px; font-size: 10.5px; }
   .qv-cht { display: none; }
+  .qv-pill { letter-spacing: .02em; padding: 1px 4px; font-size: 8px; }
 }
 @media (min-width: 700px) {
   .qv { padding: 12px; gap: 8px; }

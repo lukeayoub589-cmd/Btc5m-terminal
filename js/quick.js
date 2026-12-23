@@ -161,6 +161,21 @@
     <div class="qv-strip" role="button" tabindex="0" data-qx="strip15"><span class="qv-no">New → Old</span><span class="qv-chips" data-k="strip15"></span></div>
   </section>
 </div>
+<section class="qv-say" data-k="say" data-type="idle" aria-label="Live comments">
+  <div class="qv-say-ico" data-k="sayIco" role="button" tabindex="0" data-qx="sayinfo" aria-label="About live comments"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="3.5" y="9" width="3" height="6" rx="1.5"/><rect x="10.5" y="4.5" width="3" height="15" rx="1.5"/><rect x="17.5" y="7.5" width="3" height="9" rx="1.5"/></svg></div>
+  <div class="qv-say-main">
+    <div class="qv-say-top">
+      <span class="qv-say-h" data-k="sayH">Market watch</span><span class="qv-say-age num" data-k="sayAge"></span>
+      <span class="qv-say-btns">
+        <button type="button" class="qv-voice" data-k="voice" aria-pressed="false"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path class="qv-vw" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="qv-vlong" data-k="voiceT">Voice off</span><span class="qv-vshort" data-k="voiceS" aria-hidden="true">Off</span></button>
+        <button type="button" class="qv-replay" data-k="replay" aria-label="Replay last comment" title="Replay last comment"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </span>
+    </div>
+    <div class="qv-say-body" role="button" tabindex="0" aria-expanded="false" data-k="sayMain" aria-label="Live comment. Tap to see the last 10."><p class="qv-say-x" data-k="sayX" aria-live="polite">Loading live data…</p></div>
+    <p class="qv-say-n" data-k="sayN" hidden><span>Unofficial · not our call · lost money in past tests</span> <span class="qv-i" role="button" tabindex="0" data-qx="lean" aria-label="Lean test results">i</span></p>
+    <ol class="qv-hist" data-k="hist" hidden></ol>
+  </div>
+</section>
 <section class="qv-chart" aria-label="BTC candles">
   <div class="qv-chh">
     <span class="qv-cht" data-k="chT">1m candles</span>
@@ -185,21 +200,6 @@
 </div>
 </section>
 
-<section class="qv-say" data-k="say" data-type="idle" aria-label="Live comments">
-  <div class="qv-say-ico" data-k="sayIco" role="button" tabindex="0" data-qx="sayinfo" aria-label="About live comments"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="3.5" y="9" width="3" height="6" rx="1.5"/><rect x="10.5" y="4.5" width="3" height="15" rx="1.5"/><rect x="17.5" y="7.5" width="3" height="9" rx="1.5"/></svg></div>
-  <div class="qv-say-main">
-    <div class="qv-say-top">
-      <span class="qv-say-h" data-k="sayH">Market watch</span><span class="qv-say-age num" data-k="sayAge"></span>
-      <span class="qv-say-btns">
-        <button type="button" class="qv-voice" data-k="voice" aria-pressed="false"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path class="qv-vw" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="qv-vlong" data-k="voiceT">Voice off</span><span class="qv-vshort" data-k="voiceS" aria-hidden="true">Off</span></button>
-        <button type="button" class="qv-replay" data-k="replay" aria-label="Replay last comment" title="Replay last comment"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      </span>
-    </div>
-    <div class="qv-say-body" role="button" tabindex="0" aria-expanded="false" data-k="sayMain" aria-label="Live comment. Tap to see the last 10."><p class="qv-say-x" data-k="sayX" aria-live="polite">Loading live data…</p></div>
-    <p class="qv-say-n" data-k="sayN" hidden><span>Unofficial · not our call · lost money in past tests</span> <span class="qv-i" role="button" tabindex="0" data-qx="lean" aria-label="Lean test results">i</span></p>
-    <ol class="qv-hist" data-k="hist" hidden></ol>
-  </div>
-</section>
 <div class="qv-walls">
   <div class="qv-wall" role="button" tabindex="0" data-qx="bidw"><span>Bid wall</span><b class="num" data-k="bidw">—</b></div>
   <div class="qv-wall" role="button" tabindex="0" data-qx="askw"><span>Ask wall</span><b class="num" data-k="askw">—</b></div>
@@ -494,18 +494,18 @@
       }
       set('st5', s1); set('st5b', s2);
       set('ptb5', m.ptb5 != null ? usd2(m.ptb5) + (m.ptb5src === 'estimate' ? ' est.' : '') : DASH);
-      set('dist5', m.d5 ? distTxt(num(m.d5.v)) + (m.d5.avg ? ' (60 s avg)' : '') : m.chain != null && m.ptb5 != null ? distTxt(m.chain - m.ptb5) : DASH);
+      set('dist5', m.d5 ? (m.d5.avg ? 'avg ' : '') + distTxt(num(m.d5.v)) : m.chain != null && m.ptb5 != null ? distTxt(m.chain - m.ptb5) : DASH);
       paintOdds('up5', 'dn5', 'os5', 'odds5b', m.odds, m.now);
       const askNow = ci && ci.dir && m.odds && typeof m.odds === 'object' && (!fin(m.odds.t) || m.now - m.odds.t < 15000) ? num(ci.dir > 0 ? m.odds.upAsk : m.odds.dnAsk) : null;
       const over = !!(ci && ci.dir && ci.max != null && askNow != null && askNow > ci.max + 1e-9 && left > 0);
-      set('callpx', ci && ci.dir ? (over ? `now ${cents(askNow)}: over max ${cents(ci.max)}, skip` : `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '')) : DASH);
+      set('callpx', ci && ci.dir ? (over ? `${cents(askNow)}, over max: skip` : `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '')) : DASH);
       attr('callpx', 'data-over', over ? '1' : null);
       const t = m.today;
       if (!t || typeof t !== 'object') { set('today5', DASH); set('open5', ''); }
       else {
         const w = num(t.wins) || 0, l = num(t.losses) || 0, calls = num(t.calls) || 0, open = num(t.open) || 0;
         if (!calls && !w && !l && !open) set('today5', 'No calls yet');
-        else { const sk = num(t.stake) || 1; set('today5', `${w}W · ${l}L` + (fin(num(t.pnl)) && (w + l) ? ` · ${sgnUsd(num(t.pnl) * sk)} at $${nf0.format(sk)}/call` : '')); }
+        else { const sk = num(t.stake) || 1; set('today5', `${w}W · ${l}L` + (fin(num(t.pnl)) && (w + l) ? ` · ${sgnUsd(num(t.pnl) * sk)}` : '')); }
         set('open5', open ? `${open} open` : '');
       }
       const r = Array.isArray(m.r5) ? m.r5.slice(0, 8) : [];
@@ -637,7 +637,7 @@
       const cs = m.cs, tf = st.tf, iv = TF[tf], A = m.A || {};
       if (cs.length < 3) { msg(W, H, data[tf].err ? 'Binance candles unavailable right now' : 'Loading candles…'); return; }
       const narrow = W < 460;
-      const tagW = narrow ? 78 : 92, axisH = 15;
+      const tagW = narrow ? 86 : 96, axisH = 15;
       const pTop = 3, pBot = H - axisH - 1;
       const plotL = 0, plotR = W - tagW - 4;
       const fcB = m.fcB;
@@ -664,8 +664,8 @@
       const span = hi - lo, reach = span * 1.5, lo0 = lo, hi0 = hi;
       const near = q => fin(q) && q >= lo0 - reach && q <= hi0 + reach;
       const L = [];
-      if (fin(m.t5B)) L.push({ p: m.t5B, kind: 'ptb5', label: '5m target', short: '5m', pri: 9, help: 'ptb5', fmt: usd2 });
-      if (fin(m.t15B)) L.push({ p: m.t15B, kind: 'ptb15', label: '15m target', short: '15m', pri: 8, help: 'ptb15', fmt: usd2 });
+      if (fin(m.t5B)) L.push({ p: m.t5B, kind: 'ptb5', label: '5m target (spot)', short: '5m', pri: 9, help: 'ptb5', fmt: usd2 });
+      if (fin(m.t15B)) L.push({ p: m.t15B, kind: 'ptb15', label: '15m target (spot)', short: '15m', pri: 8, help: 'ptb15', fmt: usd2 });
       if (fin(A.res)) L.push({ p: A.res, kind: 'lvl', label: `${tf} resist.`, short: 'R', pri: 6, help: 'res', fmt: usd0 });
       if (fin(A.sup)) L.push({ p: A.sup, kind: 'lvl', label: `${tf} support`, short: 'S', pri: 6, help: 'sup', fmt: usd0 });
       for (const l of L) { l.off = !near(l.p); if (!l.off) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); } }
@@ -784,7 +784,7 @@
         g.fillStyle = S.bg; g.fill(); g.strokeStyle = S.bd; g.lineWidth = 1; g.stroke();
         const arrow = t.edge < 0 ? '▲ ' : t.edge > 0 ? '▼ ' : '';
         if (twoLine) {
-          g.font = `600 ${compact ? 7.5 : 8.5}px ${FONT}`; g.fillStyle = S.lab; g.fillText(fitText(arrow + t.label.toUpperCase(), tw - 10), tx + 5, top + (compact ? 8.5 : 10));
+          { const lab = arrow + t.label.toUpperCase(); let fs = compact ? 7.5 : 8.5; g.font = `600 ${fs}px ${FONT}`; if (g.measureText(lab).width > tw - 10) { fs -= 1; g.font = `600 ${fs}px ${FONT}`; } g.fillStyle = S.lab; g.fillText(fitText(lab, tw - 10), tx + 5, top + (compact ? 8.5 : 10)); }
           g.font = `600 ${narrow || compact ? 10 : 10.5}px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(t.fmt(t.p), tw - 9), tx + 5, top + (compact ? 18 : 20.5));
         } else {
           g.font = `600 9.5px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(arrow + t.short + ' ' + usd0(t.p), tw - 9), tx + 5, top + 11);
@@ -842,9 +842,11 @@
       if (m.ptb15 != null && m.el15 >= 5 && m.el15 <= 870 && cm.lean15 !== m.w15) { const d = m.chain - m.ptb15; if (d * dir > 0) out.push({ mk: '15m', d }); }
       return out;
     }
+    // Distance to the 5m target as the card shows it: in the last minute the page's 60 s settlement average.
+    function dist5(m) { return m.d5 ? num(m.d5.v) : m.chain != null && m.ptb5 != null ? m.chain - m.ptb5 : null; }
     function rel5(m) {
-      if (m.chain == null || m.ptb5 == null) return ' The 5m target isn\u2019t known yet.';
-      const d = m.chain - m.ptb5;
+      const d = dist5(m);
+      if (d == null) return ' The 5m target isn\u2019t known yet.';
       if (Math.abs(d) < 0.5) return ' It is right at the 5m target.';
       return ` It is ${amt(d)} ${d > 0 ? 'above' : 'below'} the 5m target.`;
     }
@@ -908,14 +910,14 @@
 
       // NEAR TARGET: last 90 s of the 5m window, the price to beat inside the finish range (or a typical move).
       const left5 = 300 - m.el5;
-      if (m.chain != null && m.ptb5 != null && left5 > 1 && left5 <= 90) {
-        const d = m.chain - m.ptb5;
+      if (dist5(m) != null && m.ptb5 != null && left5 > 1 && left5 <= 90) {
+        const d = dist5(m);
         let near = false;
         if (m.fc) near = m.ptb5 >= m.fc.lo80 && m.ptb5 <= m.fc.hi80;
         else if (fin(m.sig) && m.sig > 0) near = Math.abs(d) <= 1.28 * m.sig * Math.sqrt(left5);
         const key = 'near' + m.w5 + (left5 > 30 ? 'a' : 'b');
         if (near && !onceDo(key)) {
-          out.push({ type: 'near', pri: 70, head: 'Near target', text: `${mmss(left5)} left and BTC is only ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target, within a typical move. It could finish either side.`, done: () => cm.once.add(key) });
+          out.push({ type: 'near', pri: 70, head: 'Near target', text: `${mmss(left5)} left and BTC is only ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target${m.d5 && m.d5.avg ? ' (60 s average, what settles)' : ''}, within a typical move. It could finish either side.`, done: () => cm.once.add(key) });
         }
       }
 
@@ -978,7 +980,7 @@
     }
     function idleText(m) {
       const opts2 = [];
-      if (m.chain != null && m.ptb5 != null) { const d = m.chain - m.ptb5; opts2.push(`No new break. BTC is ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target with ${mmss(300 - m.el5)} left.`); }
+      if (dist5(m) != null) { const d = dist5(m); opts2.push(`No new break. BTC is ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target${m.d5 && m.d5.avg ? ' (60 s average)' : ''} with ${mmss(300 - m.el5)} left.`); }
       if (m.prev1m) opts2.push(`Watching the last 1-minute range: high ${usd0(m.prev1m.h)}, low ${usd0(m.prev1m.l)}. A hold beyond either gets a note.`);
       if (m.flow) { const sh = m.flow.buy / (m.flow.buy + m.flow.sell); opts2.push(`Last 60 seconds: buyers ${pct0(sh)}, sellers ${pct0(1 - sh)} of ${big(m.flow.buy + m.flow.sell)} traded.` + (sh >= 0.45 && sh <= 0.55 ? ' No clear side.' : sh > 0.55 ? ' Buyers took more.' : ' Sellers took more.')); }
       opts2.push('Watching for our next call or a clear move.');
@@ -1092,13 +1094,13 @@
         left15: ['Time left', 'Time until this 15-minute Polymarket window closes and settles.'],
         word5: ['Our 5m call', 'Our own in-window rule for this 5-minute window. WAIT means no call (yet). It checks every 10 s from 0:10 to 4:40 and makes at most one call per window; after that it is locked. Unproven: the 200-call paper count is still running. In past tests it lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).'],
         state5: ['Call state', !ci ? 'Our call feed is not available right now, so nothing is shown.' : ci.dir ? `Our rule called ${ci.word} ${ci.at != null ? mmss(ci.at) + ' into the window' : ''}. One call per window: it will not change or flip before the result.` : m.el5 > 280 || ci.state === 'done' ? 'The last check (4:40) passed without a call, so this round is a Pass.' : m.el5 < 10 ? 'The window just opened. The first check is at 0:10.' : 'Checks run every 10 s from 0:10 to 4:40. If none passes, the round is a Pass.'],
-        ptb5: ['5m price to beat', `Chainlink BTC/USD at the start of this window${m.ptb5src === 'estimate' ? ' (our estimate: Polymarket has not published it yet)' : ''}: ${usd2(m.ptb5)}. UP wins if Chainlink finishes at or above it, DOWN if below.${m.basis != null ? ` On the chart it is moved onto the Binance scale by the gap (${sgnUsd(m.basis)}).` : ''}`],
-        dist5: ['Distance to the 5m target', `Our Chainlink estimate now minus the 5m price to beat: ${m.chain != null && m.ptb5 != null ? sgnUsd(m.chain - m.ptb5) : DASH}. Above means BTC is on the UP side right now; it can still cross.`],
+        ptb5: ['5m price to beat', `Chainlink BTC/USD at the start of this window${m.ptb5src === 'estimate' ? ' (our estimate: Polymarket has not published it yet)' : ''}: ${usd2(m.ptb5)}. UP wins if Chainlink finishes at or above it, DOWN if below.${m.basis != null && m.t5B != null ? ` The chart is Binance spot, so its \u201c5m target (spot)\u201d line is this price plus the Binance\u2013Chainlink gap (${sgnUsd(m.basis)}) = ${usd2(m.t5B)}, to line up with the candles. The official number is the one on this card.` : ''}`],
+        dist5: ['Distance to the 5m target', m.d5 && m.d5.avg ? `In the last minute Polymarket settles on the average of Chainlink\u2019s price over the final 60 s, so this is our estimate of that average (seconds already in, plus the price now for the rest) minus the price to beat: ${sgnUsd(num(m.d5.v))}. Above means UP is ahead; it can still cross.` : `Our Chainlink estimate now minus the 5m price to beat: ${dist5(m) != null ? sgnUsd(dist5(m)) : DASH}. Above means BTC is on the UP side right now; it can still cross.`],
         odds5: ['Polymarket odds (5m)', `Midpoints of the best bid and ask for UP and DOWN in this window: roughly the market\u2019s chance. Buying costs the ask plus a fee: UP ask ${cents(m.odds && num(m.odds.upAsk))}, DOWN ask ${cents(m.odds && num(m.odds.dnAsk))}.${m.odds && m.odds.oneSided ? ' The book is one-sided right now, so the midpoint is rough.' : ''}`],
         callpx: ['Call price', ci && ci.dir ? `The ask for ${ci.word} when our rule called: ${cents(ci.price)} per share (a share pays $1 if it wins).${ci.max != null ? ` Max ${cents(ci.max)} is the most the rule allows; above it the call is not worth taking.` : ''}` : 'When our rule calls, this shows the price per share at the call and the most the rule allows ("max").'],
         hold: ['Hold to result', 'No exit target. In our tests, holding a called share to the result made more than selling early, so there is no take-profit price here.'],
         avg5: ['Avg. lock', `The usual time into the window when our calls came (median of the saved calls): ${mmss(m.avg)}.`],
-        today: ['Today · Unproven', (() => { const t = m.today; if (!t) return 'Our call record is not available right now.'; return `Our 5m calls since local midnight: ${num(t.wins) || 0} won, ${num(t.losses) || 0} lost${num(t.open) ? `, ${num(t.open)} waiting for the result` : ''}. P&L is the total at $${nf0.format(num(t.stake) || 1)} a call, after polymarket.com\u2019s 5% fee, at the price about 600 ms after the call (the record\u2019s price), whatever fee Settings shows. Unproven: far too few calls to know. In past tests this rule lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).`; })()],
+        today: ['Today · Unproven', (() => { const t = m.today; if (!t) return 'Our call record is not available right now.'; return `Our 5m calls since local midnight: ${num(t.wins) || 0} won, ${num(t.losses) || 0} lost${num(t.open) ? `, ${num(t.open)} waiting for the result` : ''}. P&L (the dollar figure) is the total at $${nf0.format(num(t.stake) || 1)} a call, after polymarket.com\u2019s 5% fee, at the price about 600 ms after the call (the record\u2019s price), whatever fee Settings shows. Unproven: far too few calls to know. In past tests this rule lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).`; })()],
         strip5: ['Last 5m rounds', 'Newest on the left. Pass = our rule made no call. UP ✓ / DOWN ✓ = our call won, ✗ = it lost, … = waiting for the result. From this browser\u2019s saved calls.'],
         head15: ['15 minute: odds only', 'We have no tested rule for the 15-minute market, so this card never shows a call. It shows the price to beat, distance, Polymarket odds and time left.'],
         ptb15: ['15m price to beat', `Chainlink BTC/USD at the start of this 15-minute window, as Polymarket publishes it (about 30\u201360 s after the open): ${usd2(m.ptb15)}. UP wins if Chainlink finishes at or above it.`],

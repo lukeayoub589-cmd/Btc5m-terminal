@@ -66,7 +66,7 @@
     bearEng: ['Bear engulfing', 'A falling candle whose body covers the whole body of the rising candle before it. Sellers won this candle; it is information, not a signal.'],
     inside: ['Tight candle', 'This candle stayed inside the previous candle\'s high and low, so the market paused. It doesn\'t say which way the next move goes.'],
     hammer: ['Hammer', 'A candle with a long lower wick (at least twice its body) and little upper wick: sellers pushed down and buyers pushed it back. A chart reading, not a tested signal.'],
-    breakout: ['Breakout', 'This candle closed above the highest high of the 20 candles before it. Breakouts often fail on short charts; this one is a reading, not a tested signal.'],
+    breakout: ['Breakout', 'This candle closed above the highest high of the 20 candles before it. A reading, not a tested signal.'],
     breakdown: ['Breakdown', 'This candle closed below the lowest low of the 20 candles before it. A reading, not a tested signal.'],
     failedBo: ['Failed breakout', 'This candle went above the highest high of the 20 candles before it but closed back below that level. A reading, not a tested signal.'],
     failedBd: ['Failed breakdown', 'This candle went below the lowest low of the 20 candles before it but closed back above that level. A reading, not a tested signal.'],
@@ -518,7 +518,7 @@
 
       // ---- layout
       const narrow = W < 520;
-      const tagW = narrow ? 80 : 98;
+      const tagW = narrow ? 86 : 98;
       const axisH = 18;
       const ind = st.tog.ind;
       const subH = ind ? Math.round(clamp(H * 0.15, 44, 84)) : 0;
@@ -973,7 +973,7 @@
       tags.push({ p: livePx, kind: 'live', label: isLive ? 'Live' : 'Last', pri: 10, title: TXT.live[0], text: TXT.live[1] });
       for (const t of targets) {
         const k = t.kind === 'ptb5' ? 'ptb5' : 'target';
-        const lab = t.kind === 'ptb5' ? '5m target' : t.kind === 'ptb15' ? '15m target' : String(t.label || 'Target');
+        const lab = t.kind === 'ptb5' ? '5m target (spot)' : t.kind === 'ptb15' ? '15m target (spot)' : String(t.label || 'Target');
         tags.push({ p: t.p, kind: k, label: lab, pri: k === 'ptb5' ? 9 : 8, title: String(t.label || lab) + ' ' + fmtP(t.p), text: String(t.explain || TXT.target[1]) + dist(t.p) });
       }
       if (res != null) tags.push({ p: res, kind: 'level', label: 'Resistance', pri: 6, title: `${TXT.res[0]} ${fmtP(res)}`, text: TXT.res[1] + dist(res) });
@@ -1003,7 +1003,7 @@
         g.fillStyle = S.bg; g.fill(); g.strokeStyle = S.bd; g.lineWidth = 1; g.stroke();
         const arrow = t.off < 0 ? '▲ ' : t.off > 0 ? '▼ ' : '';
         if (mode === 2) {
-          g.font = `500 9.5px ${FONT}`; g.fillStyle = S.lab; g.fillText(fitText(g, arrow + t.label, tw - 12), tx + 6, top + 10.5);
+          { const lab = arrow + t.label; for (const fs of [9.5, 8.5, 8]) { g.font = `500 ${fs}px ${FONT}`; if (g.measureText(lab).width <= tw - 12) break; } g.fillStyle = S.lab; g.fillText(fitText(g, lab, tw - 12), tx + 6, top + 10.5); }
           g.font = `600 ${narrow ? 10.5 : 11}px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(g, fmtP(t.p), tw - 10), tx + 6, top + 21.5);
         } else {
           g.fillStyle = S.ln; g.fillRect(tx + 3, top + 4, 2, th - 8);

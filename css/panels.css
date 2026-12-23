@@ -98,3 +98,19 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter
 
 /* a full-page panel turned off in Settings: the remaining one takes the row */
 .duo:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
+
+/* Quick view on a phone: one slim header row and a slim bar, so the call cards and the comment box fit one screen */
+@media (max-width: 760px) {
+  body.quick header.bar { flex-wrap: nowrap; gap: 8px; padding: 7px max(10px, env(safe-area-inset-left, 0px)); }
+  body.quick .brand span, body.quick .ticker, body.quick #pipBtn, body.quick .hclock, body.quick .hdr-next { display: none !important; }
+  body.quick .feed { margin: 0; padding: 4px; }
+  body.quick .bar-tools { width: auto; margin-left: auto; gap: 6px; }
+  body.quick .alertBtn, body.quick .icoBtn, body.quick .view-seg { min-height: 36px; }
+  body.quick .icoBtn { height: 36px; width: 36px; }
+  .qwrap { padding-top: 6px; gap: 6px; }
+  .qbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 7px 6px 11px; border-radius: 14px; }
+  .qpre { font-size: 11.5px; line-height: 1.3; min-height: 0; }
+  .qbar-acts { display: flex; gap: 6px; }
+  .qbtn { min-height: 34px; padding: 0 10px; font-size: 12.5px; border-radius: 10px; }
+  .qbtn .ql { display: none; }
+}
