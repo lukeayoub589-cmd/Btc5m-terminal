@@ -123,6 +123,7 @@
     app.basisNow = c5.o - r.v;
     const rb = rollingBasis();
     app.basis = rb && rb.n >= 5 ? rb.med : app.basisNow;
+    app.basisOk = !!(rb && rb.n >= 5);
     return { open: r.v, price: d.price - app.basis, src: r.src, err: r.err };
   }
   const settleRef = {
@@ -135,6 +136,10 @@
   };
   const basisNow = () => feed.isDemo() ? 0 : (app.basis ?? null);
   const clNow = () => { const p = app.livePx ?? (app.data && app.data.price), b = basisNow(); return p == null || b == null ? null : p - b; };
+  // For display only: no Chainlink estimate (and so no distance) until the gap has 5 windows behind it. In the first
+  // seconds after the page opens the fallback gap can be tens of dollars off, so the page shows a dash instead.
+  const clReady = () => feed.isDemo() || !!app.basisOk;
+  const clShow = () => clReady() ? clNow() : null;
 
   // Quotes for both sides. Live order book first, then the manual UP price, then (simulator only) a synthetic book.
   function quotes(ev, now) {
@@ -364,7 +369,7 @@
     return { v: avg - ptb.v, lbl: 'Distance, 60 s average (est.)' };
   }
   function renderPrice() {
-    const cl = clNow();
+    const cl = clShow();
     $('px').textContent = cl == null ? '—' : cl.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     $('pxSrc').textContent = feed.isDemo() ? 'sim' : 'est.';
     const c = $('pxChg');
@@ -375,6 +380,7 @@
     if (cl != null) $('clNow').textContent = U.px(cl);
     const dn = distNow(cl, ptb);
     if (dn.v != null) { $('distPx').textContent = U.sgn(dn.v); $('distLbl').textContent = dn.lbl; }
+    else if (!clReady()) { $('clNow').textContent = '—'; $('distPx').textContent = '—'; $('distLbl').textContent = 'Distance (loading)'; }
   }
   function currentPtb() {
     const now = feed.now(), w = E.windowInfo(now).start;
@@ -385,14 +391,14 @@
   function renderWindowCard() {
     const now = feed.now(), w = E.windowInfo(now);
     const ev = app.ev && app.ev.window.start === w.start ? app.ev : null;
-    const ptb = currentPtb(), cl = clNow();
+    const ptb = currentPtb(), cl = clShow();
     const iw = app.mode === 'standard' && app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
     const qq = quotes(ev, now);
     const mktUp = qq && qq.up && qq.dn ? Math.min(0.99, Math.max(0.01, (qq.up.price + (1 - qq.dn.price)) / 2)) : qq && qq.up ? qq.up.price : null;
     const std = app.mode === 'standard' && !feed.isDemo();
     const pUp = iw ? iw.pUp : std ? mktUp : ev ? ev.pUp : null;
     $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : std ? (mktUp != null ? `Polymarket's price (model checks from 0:10)` : 'waiting for prices') : 'model + current distance + time left';
-    U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: distNow(cl, ptb).v, distLbl: distNow(cl, ptb).lbl, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
+    U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: distNow(cl, ptb).v, distLbl: cl == null && !clReady() ? 'Distance (loading)' : distNow(cl, ptb).lbl, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
     try { renderForecast(w, std ? mktUp : null, ptb); } catch (e) { console.error(e); }
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
@@ -1276,8 +1282,9 @@
   setMode(app.mode);
   // ---------------------------------------------------------------- chart, depth, markets (information only: no calls, no alerts)
   const tbOr = () => { const b = twapBasis(); return b && b.n >= 5 ? b.med : basisNow(); };
+  const tbShow = () => { const b = twapBasis(); return b && b.n >= 5 ? b.med : clReady() ? basisNow() : null; }; // display only
   function chartTargets() {
-    const out = [], now = feed.now(), basis = tbOr(), ptb = currentPtb();
+    const out = [], now = feed.now(), basis = tbShow(), ptb = currentPtb();
     if (ptb && basis != null) out.push({ p: ptb.v + basis, kind: 'ptb5', label: '5m to beat', explain: `This 5-minute window's price to beat is ${usd(ptb.v)}${ptb.src === 'estimate' ? ' (estimated until Polymarket publishes it)' : ''} on Chainlink's scale, which Polymarket settles on. The chart uses Binance prices, so the line is drawn at the Binance equivalent (about ${usd(ptb.v + basis)}).` });
     const m = window.ROUNDS && ROUNDS.m15;
     if (m && m.ptb && basis != null && now < m.end) out.push({ p: m.ptb + basis, kind: 'ptb15', label: '15m to beat', explain: `The BTC 15-minute market's price to beat is ${usd(m.ptb)} (Chainlink), drawn at the Binance equivalent. Our calls are for the 5-minute market only.` });
@@ -1380,7 +1387,7 @@
   // Distance to the price to beat as the page shows it: in the last 60 s the settlement-average estimate.
   function dist5() {
     if (feed.isDemo()) return null;
-    const ptb = currentPtb(), d = distNow(clNow(), ptb);
+    const ptb = currentPtb(), d = distNow(clShow(), ptb);
     return d.v == null ? null : { v: d.v, avg: /60 s average/.test(d.lbl) };
   }
   // The before-open call for the next window (or this one, in its first 90 s).
@@ -1394,15 +1401,15 @@
   const flow = () => app.chart && app.chart.flow && app.chart.flow.t ? app.chart.flow : null;
   const qOpts = {
     now: () => feed.now(),
-    btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clNow(), t: app.pxAt || null },
+    btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clShow(), t: app.pxAt || null },
     dist5: dist5, pre5,
-    basis: () => feed.isDemo() ? null : tbOr(),
+    basis: () => feed.isDemo() ? null : tbShow(),
     call5, ptb5: () => feed.isDemo() ? null : currentPtb(), odds5, today5, rounds5, avgLock5, forecast: fcQuick,
     m15: () => window.ROUNDS ? ROUNDS.m15 : null, rounds15: () => window.ROUNDS ? ROUNDS.results('15m') : null, walls, flow,
   };
   const anOpts = {
     now: () => feed.now(), w5: () => { const w = curW(); return { start: w.start, end: w.end }; },
-    live: () => app.livePx ?? (app.data && app.data.price), chainlink: () => feed.isDemo() ? null : clNow(),
+    live: () => app.livePx ?? (app.data && app.data.price), chainlink: () => feed.isDemo() ? null : clShow(),
     ptb5: () => feed.isDemo() ? null : currentPtb(),
     forecast: () => { const ev = curEv(); return ev ? { pUp: ev.pUp, s: ev.s, mu: ev.mu } : null; },
     odds5, m15: () => window.ROUNDS ? ROUNDS.m15 : null, walls, flow, sig: () => { const ev = curEv(); return ev ? ev.sig : null; }, dist5,
@@ -1538,7 +1545,7 @@
       cell('P&L if you sell now', v.pnlNow != null ? sgnUsd(v.pnlNow) : '—', pnlPct != null ? `${pnlPct >= 0 ? '+' : '−'}${Math.abs(100 * pnlPct).toFixed(1)}% on what you paid` : '', true),
       cell('If it settles', `${side} wins ${sgnUsd(v.ifWin)}`, `${side} loses ${sgnUsd(v.ifLose)}`),
     ].join('');
-    const cl = clNow(), ptb = currentPtb(), d = cl != null && ptb && ptb.w === p.w ? cl - ptb.v : null;
+    const cl = clShow(), ptb = currentPtb(), d = cl != null && ptb && ptb.w === p.w ? cl - ptb.v : null;
     $('posNote').textContent = `${d != null && left > 0 ? `BTC is ${usd2(Math.abs(d))} ${d >= 0 ? 'above' : 'below'} the price to beat (Chainlink estimate). ` : ''}Sell value walks polymarket.com's live bids for your share count, minus the taker fee (${r} × p × (1 − p) per share). Polymarket US prices can differ. The page never tells you when to sell.`;
   }
   if (PS) {
@@ -1656,7 +1663,7 @@
     if (!pipWin) return;
     const d = pipWin.document, g = id => d.getElementById(id);
     if (!g('pp')) return;
-    const w = curW(), rec = I.forWindow(w.start, false), cl = clNow(), ptb = currentPtb();
+    const w = curW(), rec = I.forWindow(w.start, false), cl = clShow(), ptb = currentPtb();
     g('pp').dataset.state = $('mainCard').dataset.state;
     g('ppWord').textContent = $('mWord').textContent;
     g('ppT').textContent = `${clock(w.remaining)} left · ${winLbl(w.start)}`;
