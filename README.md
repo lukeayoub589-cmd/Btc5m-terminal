@@ -11,10 +11,11 @@ js/indicators.js    EMA, ATR, RSI, pivots, structure, order blocks, FVGs, liquid
 js/engine.js        confluence scoring, hard filters, grading, confidence, levels, signal lifecycle
 js/data.js          Binance REST + WebSocket, failover, clock sync, simulator
 js/poly.js          Polymarket market (Gamma), order books (CLOB), taker fees, official results
-js/scalp.js         scalp plans in share prices, live trade tracker, wallet fills, order-book recorder
+js/scalp.js         scalp plans, trade tracker, wallet fills, order-book recorder (scalp calls stopped Dec 23 2026)
 js/preopen.js       separate paper test of pre-open calls at real asks, now and 600 ms later
 js/inwin.js         in-window model: checks every 10 s from 0:10 to 4:40, calls, their own record (btc5m.inwin.v1)
 js/fade.js          before-open call 2:00 / 1:00 before each open, its own record (btc5m.fade.v1)
+js/forecast.js      finish forecast: likely finish price range (display only, no calls or records)
 js/ui.js            rendering + canvas chart
 js/app.js           evaluation loop, main card, pre-open calls, scalp wiring, persistence
 ```
@@ -57,6 +58,17 @@ Live check (Dec 22, 12:00-12:50 UTC): every check the published page made in 10 
 Both calls keep their own record of 200 calls, priced at the ask when called, again 600 ms later and again about 12 s later (hand speed). Since Dec 23 the in-window call's prices always come from a book requested after the call (and after the 600 ms / 11 s mark); before that, a book read just before the call, or a request already in flight, could be used. The CSV shows how many ms after the call each book was requested (book_ms_after_call, ms_to_600ms_book). This is a pricing fix, not a model change, so the count continues. Calls are settled by Polymarket's official result (Details → Calls / Before-open calls, with CSV export). The stats line adds P&L for only the calls priced at or under the max, and a 90% range once 20 calls have settled. Unsettled calls are looked up for 3 days. The older before-open model still logs in the background but no longer shows on the card.
 
 The window card shows BTC, the price to beat and the distance on Polymarket's Chainlink scale (marked "est." where estimated), the in-window model's chance of UP (with the time of its last check) next to Polymarket's price, and both sides' prices with fees. Binance price, the basis and buy/sell pressure are in its "More" section.
+
+## Where BTC finishes: the forecast card (Dec 23)
+
+Below the call card. Luke asked (Dec 23) to stop scalping and make the page predict where BTC finishes after the 5 minutes. A forecast only: neutral colours, labelled "not a buy signal", no alert, no record, and it changes nothing about the calls or their counts.
+
+- **Chance it ends above the price to beat** = the in-window model's chance of UP at its latest 10-second check (0:10 to 4:40), next to Polymarket's price at that check and now.
+- **Likely finish price**, a middle-half range and an 8-in-10 range, from BTC alone (`js/forecast.js`): the Chainlink estimate now (after 4:00, the 60 s settlement average with the seconds already in), BTC's last 120 s of movement scaled to the time left, widened to match past misses (set on Aug 20-Sep 19 2026 only). A strip shows the ranges and where the price to beat sits.
+- **Test** (`research/forecast/README.md`; official results, real Polymarket trades, Binance 1 s data): on Aug 20-Oct 17 2026 (16,702 windows, dates the model was not fit on) the side the model favoured won 65.2% at 0:30, 75.3% at 2:00, 92.1% at 4:00; Polymarket's own 10 s trade price at the same second: 64.7%, 74.9%, 91.3%. The model's log-loss and Brier beat Polymarket's at every time checked, by a little. But Polymarket's price 0-5 s later already beats the model, so it is not ahead in a way a person can use (consistent with the in-window calls losing about 1.6% at hand speed). The 8-in-10 range held the official final price 75-78% of the time on Sep 20-Oct 17 and 77-84% on Oct 18-Dec 21.
+- All dates through Dec 22 2026 are used up. Only new windows can confirm it.
+
+**Scalp calls stopped (Dec 23).** The page no longer shows, sounds or makes scalp calls, and the Standard/Scalp switch is gone (an old saved "Scalp" setting opens in Standard). Any scalp trade already open would still be tracked to its exit. The saved scalp record (browser key `btc5m.scalp.v1`) is kept and shown under Track record → Scalp calls, with its CSV. Reason: the scalp rules lost money in every past-trade test (below).
 
 ## Alerts (current calls)
 
@@ -193,7 +205,7 @@ Caveats: 31 held-out days (±5 points); the factor definitions and filters were 
 
 **P(Up) during the window** = Φ(ln(price/open) / (σ₁ₛ·√T) + dir·2.5·(P_win − 0.5)), where σ comes from the last 60 1m returns, T is the seconds left, and P_win is the calibrated model win chance above. The odds panel shows the edge of each side against its live price after the fee.
 
-## Scalp mode (paper only)
+## Scalp mode (paper only; calls stopped Dec 23 2026, kept for the record)
 
 Scalps buy one side's shares at the ask and sell them back at the bid before the window ends. Triggers are 1m setups (reclaimed sweep, FVG retest, OB reaction); everything else is in share prices:
 - **Every call shows** side, max entry, take-profit, stop, exit-by time, net win and net loss per share after costs, and the break-even win rate. If anything is missing, the card shows WAIT.

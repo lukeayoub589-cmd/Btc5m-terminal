@@ -109,7 +109,7 @@
   function paperLine(mode, mgr, S, demo) {
     if (mode === 'scalp') {
       const s = S.stats('paper', null);
-      return `Paper (Scalp): ${s.n}/${PAPER_TARGET} trades · P&L after fees ${s.n ? money(s.pnl) : '$0.00'}${s.n < PAPER_TARGET ? ' · Unproven' : ''}`;
+      return `Paper (Scalp): ${s.n} trades · P&L after fees ${s.n ? money(s.pnl) : '$0.00'} · stopped Dec 23`;
     }
     const st = mgr.stats(demo, 'standard', demo ? 0 : COUNT_FROM);
     const pnl = st.priced ? st.pnlPerUsd * stakeOf() : 0;
@@ -118,8 +118,7 @@
 
   function renderHistory(mgr, mode, S) {
     const demo = document.getElementById('feedDot').classList.contains('demo');
-    // The scalp record shows in Scalp mode, at the top of Track record; the older model's table is always in its fold.
-    $('scalpRec').hidden = mode !== 'scalp';
+    // Scalp calls stopped Dec 23 2026: the saved scalp record stays readable in its own fold under Track record.
     renderScalpRecord(S);
     const H = mgr.state.history.filter(h => (h.mode || 'standard') === 'standard').slice().reverse().slice(0, 80);
     const tb = document.querySelector('#histTbl tbody');
@@ -151,7 +150,7 @@
   function renderScalpRecord(S) {
     const T = S.state.trades.slice().reverse().slice(0, 80);
     const tb = document.querySelector('#scalpTbl tbody');
-    if (!T.length) tb.innerHTML = '<tr><td colspan="11" class="empty-row">No scalp calls yet. Each one is logged here as a paper trade at real Polymarket prices.</td></tr>';
+    if (!T.length) tb.innerHTML = '<tr><td colspan="11" class="empty-row">No scalp calls were logged in this browser. Scalp calls stopped on Dec 23 2026.</td></tr>';
     else tb.innerHTML = T.map(t => {
       const ex = t.exits.length ? t.exits.reduce((s, x) => s + x.px * x.shares, 0) / t.exits.reduce((s, x) => s + x.shares, 0) : null;
       const lag = t.lagEntry ? c1(t.lagEntry.px) : '—';
@@ -160,7 +159,7 @@
     }).join('');
     const box = (label, s) => `<div class="stat"><span>${label}</span><b>${s.n} trade${s.n === 1 ? '' : 's'} · ${s.rate == null ? '—' : Math.round(100 * s.rate) + '% won'}</b><small>avg win ${s.avgWin == null ? '—' : `+${(100 * s.avgWin).toFixed(1)}¢`} · avg loss ${s.avgLoss == null ? '—' : `${(100 * s.avgLoss).toFixed(1)}¢`} /share · P&L ${money(s.pnl)} · worst streak ${s.worst}</small></div>`;
     const dis = S.disabled();
-    $('scalpStats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'Paper calls are logged at the real ask and sold at the real bid, after both taker fees. Void = the page was closed before the exit, so no exit price exists. Replayed on past Polymarket trades (Aug 20–Dec 21, about 2,000 trades), these rules lost about 8% per trade at bot speed and 11% at hand speed after fees.'}</small></div>`
+    $('scalpStats').innerHTML = `<div class="stat wide"><span>Record</span><b>${esc(paperLine('scalp', null, S))}</b><small>${dis ? `Scalp calls disabled: paper record lost ${money(dis.pnl)} over ${dis.n} trades after fees.` : 'Scalp calls stopped on Dec 23 2026; this is the saved record. Paper calls were logged at the real ask and sold at the real bid, after both taker fees. Void = the page was closed before the exit, so no exit price exists. Replayed on past Polymarket trades (Aug 20–Dec 21, about 2,000 trades), these rules lost about 8% per trade at bot speed and 11% at hand speed after fees.'}</small></div>`
       + box('Paper, with main model', S.stats('paper', false)) + box('Paper, against main model', S.stats('paper', true)) + box('Real trades', S.stats('real', null));
   }
 

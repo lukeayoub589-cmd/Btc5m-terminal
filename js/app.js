@@ -2,7 +2,7 @@
  * tracking, persistence, demo fallback, and wiring between DATA, ENGINE, POLY, SCALP and UI. */
 (function () {
   'use strict';
-  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP, I = window.INWIN, FD = window.FADE;
+  const E = window.ENGINE, U = window.UI, D = window.DATA, P = window.POLY, S = window.SCALP, I = window.INWIN, FD = window.FADE, FC = window.FORECAST;
   const $ = id => document.getElementById(id);
   const REFRESH = 15000;
   const KEY = 'btc5m.terminal.v1';
@@ -16,7 +16,8 @@
   };
   const saved = store.load();
   const app = {
-    mode: saved.mode === 'scalp' ? 'scalp' : 'standard',
+    // Scalp calls were stopped on Dec 23 2026 (they lost money in past-trade tests); the page always runs Standard.
+    mode: 'standard',
     tf: ['m1', 'm5', 'm15'].includes(saved.tf) ? saved.tf : 'm5',
     zones: !!saved.zones,
     data: null, ev: null, nextAt: 0, busy: false, demoCycles: 0, livePx: null, lastErr: null,
@@ -391,6 +392,7 @@
     const pUp = iw ? iw.pUp : std ? mktUp : ev ? ev.pUp : null;
     $('probSrc').textContent = iw ? `in-window model, as of ${clock(iw.s)}` : std ? (mktUp != null ? `Polymarket's price (model checks from 0:10)` : 'waiting for prices') : 'model + current distance + time left';
     U.renderWindow({ src: iw ? 'inwin' : std ? 'market' : 'old', ev, now, mktUp, clNow: cl, clSrc: feed.isDemo() ? 'sim' : 'est', ptb, dist: distNow(cl, ptb).v, distLbl: distNow(cl, ptb).lbl, pUp, bnPrice: app.livePx ?? (app.data && app.data.price), basisNow: feed.isDemo() ? null : app.basisNow, rb: rollingBasis(), callDir: app.callDir || 0 });
+    try { renderForecast(w, std ? mktUp : null, ptb); } catch (e) { console.error(e); }
     const d = app.data;
     if (d && d.m1 && d.m1.length > 5) {
       const k = d.m1.slice(-5), v = k.reduce((s, x) => s + x.v, 0), b = k.reduce((s, x) => s + x.bv, 0);
@@ -398,6 +400,62 @@
       $('pBuy').style.width = `${(100 * buy).toFixed(0)}%`;
       $('pTxt').textContent = `Buyers ${(100 * buy).toFixed(0)}% · sellers ${(100 - 100 * buy).toFixed(0)}%${d.book && Number.isFinite(d.book.imbalance) ? ` · book ${d.book.imbalance >= 0 ? '+' : '−'}${Math.abs(100 * d.book.imbalance).toFixed(0)}%` : ''}${d.estimatedFlow ? ' (est.)' : ''}`;
     }
+  }
+  // ---------------------------------------------------------------- finish forecast (display only: never a call, alert or record)
+  // Chance = the in-window model's chance of UP at its latest check; range = js/forecast.js (BTC alone).
+  const usd = v => `$${Math.round(v).toLocaleString('en-US')}`;
+  function fcNote() {
+    const P0 = FC.PAST, r = s => P0.rows.find(x => x[0] === s);
+    $('fcNote').textContent = `Past test (${P0.from}–${P0.to}, ${P0.windows.toLocaleString('en-US')} windows): the side it favoured won ${pct(r(30)[1])} of the time at 0:30, ${pct(r(120)[1])} at 2:00 and ${pct(r(240)[1])} at 4:00. Polymarket's own price at the same second: ${pct(r(30)[2])}, ${pct(r(120)[2])}, ${pct(r(240)[2])}. The market catches up within seconds, so this shows where the window stands, not a side to buy.`;
+  }
+  function renderForecast(w, mktUp, ptb) {
+    const card = $('fcCard'); if (!card) return;
+    if (!$('fcNote').textContent) fcNote();
+    const ev = app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
+    const fc = app.fc && app.fc.w === w.start ? app.fc : null;
+    $('fcPtb').textContent = ptb ? `${usd(ptb.v)}${ptb.src === 'estimate' ? ' (est.)' : ''}` : '';
+    if (ev) {
+      card.dataset.empty = '';
+      $('fcAsOf').textContent = `as of ${clock(ev.s)} · updates every 10 s`;
+      $('fcAbove').textContent = pct(ev.pUp); $('fcBelow').textContent = pct(1 - ev.pUp);
+      $('fcBarA').style.width = `${(100 * ev.pUp).toFixed(1)}%`;
+      $('fcMkt').textContent = `Polymarket at that check: ${pct(ev.mu)} above${mktUp != null ? ` · now ${pct(mktUp)}` : ''}`;
+    } else {
+      card.dataset.empty = '1';
+      const bad = app.inw && app.inw.w === w.start && app.inw.err;
+      $('fcAsOf').textContent = feed.isDemo() ? 'needs live data' : w.elapsed < 10 ? `first forecast at 0:10 (in ${clock(10 - w.elapsed)})` : bad ? 'last check skipped' : 'waiting for a check';
+      $('fcAbove').textContent = '—'; $('fcBelow').textContent = '—'; $('fcBarA').style.width = '50%';
+      $('fcMkt').textContent = mktUp != null ? `Polymarket now: ${pct(mktUp)} above` : 'Polymarket: —';
+    }
+    const strip = $('fcStrip');
+    if (!fc || fc.err) {
+      strip.style.visibility = 'hidden'; $('fcLo').textContent = ''; $('fcHi').textContent = ''; $('fcMid').textContent = '—';
+      $('fcRange').textContent = feed.isDemo() ? 'Needs live Binance data.' : fc && fc.err ? `Range not ready (${fc.err}).` : 'The price range appears at the first check (0:10).';
+      return;
+    }
+    strip.style.visibility = '';
+    // Scale: the 8-in-10 range plus a margin, stretched to show the price to beat when it is reasonably close.
+    const wd = Math.max(1, fc.hi80 - fc.lo80);
+    let d0 = fc.lo80 - 0.25 * wd, d1 = fc.hi80 + 0.25 * wd;
+    const pv = ptb ? ptb.v : null, near = pv != null && pv > fc.lo80 - 1.5 * wd && pv < fc.hi80 + 1.5 * wd;
+    if (near) { d0 = Math.min(d0, pv - 0.08 * wd); d1 = Math.max(d1, pv + 0.08 * wd); }
+    const X = v => Math.min(100, Math.max(0, (100 * (v - d0)) / (d1 - d0)));
+    const place = (id, a, b) => { const el = $(id); el.style.left = `${X(a)}%`; if (b != null) el.style.width = `${X(b) - X(a)}%`; };
+    place('fcB80', fc.lo80, fc.hi80); place('fcB50', fc.lo50, fc.hi50); place('fcTick', fc.mid);
+    const pm = $('fcPtbMark');
+    if (pv == null) pm.hidden = true;
+    else {
+      pm.hidden = false;
+      const x = near ? X(pv) : pv < d0 ? 0 : 100;
+      pm.style.left = `${x}%`;
+      pm.className = 'ptb' + (x < 12 ? ' edge-l' : x > 88 ? ' edge-r' : '');
+      $('fcPtbTxt').textContent = near ? 'to beat' : pv < d0 ? `← to beat ${usd(pv)}` : `to beat ${usd(pv)} →`;
+    }
+    const lo = $('fcLo'), hi = $('fcHi');
+    lo.textContent = usd(fc.lo80); hi.textContent = usd(fc.hi80);
+    lo.style.left = `${X(fc.lo80)}%`; hi.style.left = `${X(fc.hi80)}%`;
+    $('fcMid').textContent = `about ${usd(fc.mid)}`;
+    $('fcRange').innerHTML = `Half the time between <b>${usd(fc.lo50)}</b> and <b>${usd(fc.hi50)}</b> · 8 in 10 between <b>${usd(fc.lo80)}</b> and <b>${usd(fc.hi80)}</b> <span class="fc-src">(BTC alone, as of ${clock(fc.s)})</span>`;
   }
   function renderRecords() { U.renderHistory(mgr, app.mode, S); }
   function renderAll() {
@@ -592,6 +650,8 @@
           }
         }
       }
+      // Finish forecast range (display only), from the same 1-second BTC data the check used.
+      try { app.fc = { w: w.start, ...FC.range(k, s, twapBasis()) }; } catch (e) { app.fc = { w: w.start, s, err: 'range failed' }; }
     } catch (e) { app.inw = { w: w.start, s, err: `BTC 1-second data failed (${e.message || e})` }; }
     finally { inwBusy = false; if (app.mode === 'standard') renderMain(); renderWindowCard(); renderInwRecords(); }
   }
@@ -1000,6 +1060,7 @@
 
   // ---------------------------------------------------------------- scalp loop (every second)
   let walletBusy = false;
+  const SCALP_OFF = true; // Dec 23 2026: scalp calls stopped (lost money in past-trade tests). Saved scalp records are kept.
   function scalpTick() {
     const now = feed.now();
     const ctx = scalpCtx(now);
@@ -1016,8 +1077,8 @@
     const lost = app.track.some(x => x.lost);
     $('lostBanner').classList.toggle('show', lost);
     if (lost) $('lostTxt').textContent = 'The price or order-book feed stopped during an open scalp. Check your position on Polymarket directly.';
-    // New plan (only while no paper trade is open).
-    if (!S.openTrades().some(t => t.kind === 'paper' && !!t.demo === ctx.demo)) {
+    // New plan: none since Dec 23 2026 (scalp calls stopped). Any trade already open is still tracked to its exit above.
+    if (!SCALP_OFF && !S.openTrades().some(t => t.kind === 'paper' && !!t.demo === ctx.demo)) {
       lastPlan = ctx.ev ? S.plan(ctx) : { wait: 'Evaluating' };
       if (lastPlan && !lastPlan.wait && !S.disabled()) {
         const t = S.issue(lastPlan, ctx.demo);

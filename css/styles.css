@@ -210,6 +210,38 @@ header.bar {
 .m-pre-link[hidden] { display: none; }
 
 /* ---------- section links ---------- */
+/* Finish forecast: neutral glass, white numbers, indigo only (never the call colours). */
+.fc { max-width: var(--wrap); margin: 14px auto 0; width: calc(100% - 2 * var(--gut)); background: var(--glass); border: 1px solid var(--edge); border-radius: 22px; padding: clamp(16px, 2.2vw, 24px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.fc-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 14px; }
+.fc-h h2 { margin: 0; font: 700 19px/1.2 var(--head); letter-spacing: -.01em; }
+.fc-asof { margin-left: auto; color: var(--dim); font-size: 13px; }
+.fc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 28px; }
+.fc-lbl { color: var(--mute); font-size: 13.5px; margin-bottom: 8px; }
+.fc-lbl b { color: var(--ink); font-weight: 600; margin-left: 4px; }
+.fc-nums { display: flex; align-items: baseline; gap: 22px; }
+.fc-nums div { display: flex; align-items: baseline; gap: 6px; }
+.fc-nums b { font: 800 clamp(34px, 5vw, 44px)/1 var(--head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fc-nums .fc-b b { color: var(--mute); font-size: clamp(24px, 3.4vw, 30px); }
+.fc-nums span { color: var(--mute); font-size: 14px; }
+.fc-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); margin: 12px 0 10px; overflow: hidden; }
+.fc-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #818cf8, var(--accent)); transition: width .6s; }
+.fc-mkt { color: var(--mute); font-size: 13.5px; }
+.fc-strip { position: relative; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, .04); margin-top: 24px; }
+.fc-strip i { position: absolute; top: 0; bottom: 0; font-style: normal; transition: left .5s, width .5s; }
+.fc-strip .b80 { top: 9px; bottom: 9px; border-radius: 999px; background: rgba(129, 140, 248, .22); }
+.fc-strip .b50 { top: 6px; bottom: 6px; border-radius: 999px; background: rgba(165, 180, 252, .45); }
+.fc-strip .mid { width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+.fc-strip .ptb { width: 0; border-left: 2px dashed rgba(255, 255, 255, .75); top: -4px; bottom: -4px; }
+.fc-strip .ptb span { position: absolute; top: -18px; left: 0; transform: translateX(-50%); font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.fc-strip .ptb.edge-l span { transform: none; } .fc-strip .ptb.edge-r span { transform: translateX(-100%); }
+.fc-scale { position: relative; height: 18px; color: var(--dim); font-size: 12px; margin-top: 4px; }
+.fc-scale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.fc-src { color: var(--dim); }
+.fc-rtxt { color: var(--mute); font-size: 13.5px; margin-top: 6px; }
+.fc-rtxt b { color: var(--ink); font-weight: 600; }
+.fc-note { margin: 14px 0 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.fc[data-empty="1"] .fc-strip i, .fc[data-empty="1"] .fc-bar i { opacity: .25; }
+@media (max-width: 760px) { .fc-grid { grid-template-columns: minmax(0, 1fr); } }
 .jump { display: flex; gap: 4px; overflow-x: auto; max-width: calc(var(--wrap) + 2 * var(--gut)); margin: 0 auto; padding: 18px var(--gut) 6px; scrollbar-width: none; }
 .jump::-webkit-scrollbar { display: none; }
 .jump a { flex: none; display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 11px; color: var(--mute); font-size: 14px; font-weight: 500; text-decoration: none; }
