@@ -23,7 +23,7 @@
     data: null, ev: null, nextAt: 0, busy: false, demoCycles: 0, livePx: null, lastErr: null,
     minEdge: Number.isFinite(+saved.minEdge) ? Math.max(0.5, +saved.minEdge) : 1, stake: +saved.stake > 0 ? +saved.stake : 10, alerts: !!saved.alerts,
   };
-  $('minEdge').value = app.minEdge; $('stake').value = app.stake; $('zonesToggle').checked = app.zones;
+  $('minEdge').value = app.minEdge; $('stake').value = app.stake;
   $('wallet').value = S.state.wallet || '';
   const mgr = E.createManager({ history: saved.history || [], active: saved.active && saved.active.status === 'live' ? saved.active : null });
   // Simulated signals are never saved, so they can't pollute live stats after a reload.
@@ -467,7 +467,8 @@
     drawChart();
   }
   // The older model's call levels are not drawn: its calls are no longer shown on the card.
-  function drawChart() { U.drawChart($('chart'), app.data, app.ev, app.tf, app.livePx, null, { zones: app.zones }); }
+  // The chart is js/chart.js (its own data, tools and timer); this only asks it to redraw.
+  function drawChart() { if (app.chart) app.chart.redraw(); }
 
   // ---------------------------------------------------------------- evaluation loop
   async function cycle(manual) {
@@ -1198,12 +1199,6 @@
     renderAll();
   }
   document.querySelectorAll('.mode-seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
-  document.querySelectorAll('#tfSeg button').forEach(b => b.addEventListener('click', () => {
-    app.tf = b.dataset.tf;
-    document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    persist(); drawChart();
-  }));
-  $('zonesToggle').addEventListener('change', () => { app.zones = $('zonesToggle').checked; persist(); drawChart(); });
   $('refreshBtn').addEventListener('click', () => cycle(true));
   const reEval = () => { if (app.data) { app.ev = evaluate(app.data, feed.now()); U.renderGates(app.ev); renderMain(); } renderMarket(); persist(); };
   $('mktUp').addEventListener('input', reEval);
@@ -1238,7 +1233,6 @@
     .concat(mgr.state.history.map(h => [new Date(h.t).toISOString(), new Date(h.wStart).toISOString(), h.entryRel ?? h.elapsed ?? '', h.dir > 0 ? 'UP' : 'DOWN', h.grade, h.ask ?? '', h.mktPx ?? '', h.fee != null ? h.fee.toFixed(5) : '', h.cost != null ? h.cost.toFixed(4) : '', h.lagCost != null ? h.lagCost.toFixed(4) : '',
       h.pWin != null ? h.pWin.toFixed(4) : '', h.edge != null ? h.edge.toFixed(4) : '', h.status, h.outcome == null ? '' : h.outcome > 0 ? 'Up' : 'Down', h.resSrc || '', h.result || 'pending', h.pnl != null ? h.pnl.toFixed(4) : '']))));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cycle(true); });
-  const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
 
   // ---------------------------------------------------------------- auto-update
   const BUILD = (document.querySelector('meta[name="build"]') || {}).content || '0';
@@ -1269,10 +1263,48 @@
   setInterval(checkUpdate, 60e3); setTimeout(checkUpdate, 5000); setInterval(applyUpdate, 2000);
 
   // ---------------------------------------------------------------- boot
-  document.querySelectorAll('#tfSeg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tf === app.tf)));
   { const M = E.MODEL, age = Math.floor((Date.now() - Date.parse(M.updated)) / 864e5);
     $('mFresh').textContent = `Model coefficients fit on ${M.trained} official results, updated ${M.updated} (${age} days ago)${age > 35 ? ' · due for a refit' : ''}. Nov 20–Dec 21 is not a clean test period (several settings were chosen on it); the live record from Dec 22 on is the honest test.`; }
   setMode(app.mode);
+  // ---------------------------------------------------------------- chart, depth, markets (information only: no calls, no alerts)
+  const tbOr = () => { const b = twapBasis(); return b && b.n >= 5 ? b.med : basisNow(); };
+  function chartTargets() {
+    const out = [], now = feed.now(), basis = tbOr(), ptb = currentPtb();
+    if (ptb && basis != null) out.push({ p: ptb.v + basis, kind: 'ptb5', label: '5m to beat', explain: `This 5-minute window's price to beat is ${usd(ptb.v)}${ptb.src === 'estimate' ? ' (estimated until Polymarket publishes it)' : ''} on Chainlink's scale, which Polymarket settles on. The chart uses Binance prices, so the line is drawn at the Binance equivalent (about ${usd(ptb.v + basis)}).` });
+    const m = window.ROUNDS && ROUNDS.m15;
+    if (m && m.ptb && basis != null && now < m.end) out.push({ p: m.ptb + basis, kind: 'ptb15', label: '15m to beat', explain: `The BTC 15-minute market's price to beat is ${usd(m.ptb)} (Chainlink), drawn at the Binance equivalent. Our calls are for the 5-minute market only.` });
+    return out;
+  }
+  function chartForecast() {
+    const w = E.windowInfo(feed.now()), fc = app.fc && app.fc.w === w.start && !app.fc.err ? app.fc : null, b = twapBasis();
+    if (!fc || !b) return null;
+    return { lo80: fc.lo80 + b.med, lo50: fc.lo50 + b.med, mid: fc.mid + b.med, hi50: fc.hi50 + b.med, hi80: fc.hi80 + b.med, tEnd: w.end };
+  }
+  function chartCalls() {
+    const out = [];
+    for (const h of I.state.history.slice(-30)) if (!h.demo) out.push({ t: h.t, dir: h.dir, label: `${h.dir > 0 ? 'UP' : 'DOWN'} call ${clock(h.s)}${h.result === 'win' ? ' · won' : h.result === 'loss' ? ' · lost' : ''}` });
+    for (const h of (FD.state.history || []).slice(-30)) if (!h.demo && h.t) out.push({ t: h.t, dir: h.dir, label: `Before-open ${h.dir > 0 ? 'UP' : 'DOWN'}${h.result === 'win' ? ' · won' : h.result === 'loss' ? ' · lost' : ''}` });
+    return out;
+  }
+  function chartChips() {
+    const w = E.windowInfo(feed.now()), ev = app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
+    if (!ev) return [];
+    return [
+      { text: `Forecast ${pct(ev.pUp)} above`, explain: `The in-window model's chance that BTC ends this window above the price to beat, as of its ${clock(ev.s)} check. A forecast, not a buy signal: in tests Polymarket's price caught up within seconds.` },
+      { text: `Polymarket ${pct(ev.mu)}`, explain: "Polymarket's own price for UP at the same check (10-second average of the order-book mid)." },
+    ];
+  }
+  try {
+    if (window.CHART) app.chart = CHART.create($('chartMount'), { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, calls: chartCalls, chips: chartChips });
+  } catch (e) { console.error('chart', e); }
+  try { if (window.DEPTH) { app.depth = DEPTH.create($('depthMount'), { polyBook: dir => market.sideBook(dir), now: () => feed.now() }); app.depth.start(); } } catch (e) { console.error('depth', e); }
+  try {
+    if (window.SCANNER) {
+      app.scan = SCANNER.create($('scanMount'), { now: () => feed.now(), ourCall: () => { const r = I.forWindow(E.windowInfo(feed.now()).start, false); return r ? { dir: r.dir, label: `${r.dir > 0 ? 'UP' : 'DOWN'} call` } : null; } });
+      app.scan.start();
+    }
+  } catch (e) { console.error('scanner', e); }
+  try { if (window.ROUNDS) ROUNDS.start(() => feed.now()); } catch (e) { console.error('rounds', e); }
   if (location.hash !== '#demo') {
     market.history(20).catch(() => {}); setInterval(() => market.history(6).catch(() => {}), 5 * 60e3);
     const w0 = E.windowInfo(Date.now()).start;

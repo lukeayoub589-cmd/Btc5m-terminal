@@ -8,8 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261223104342">
-<link rel="stylesheet" href="css/styles.css?v=20261223104342">
+<meta name="build" content="20261223132640">
+<link rel="stylesheet" href="css/styles.css?v=20261223132640">
+<link rel="stylesheet" href="css/chart.css?v=20261223132640">
+<link rel="stylesheet" href="css/depth.css?v=20261223132640">
+<link rel="stylesheet" href="css/scanner.css?v=20261223132640">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -107,10 +110,15 @@
 </section>
 
 <nav class="jump" aria-label="Sections">
-  <a href="#fcCard">Forecast</a><a href="#window">This window</a><a href="#chartSec">Chart</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
+  <a href="#fcCard">Forecast</a><a href="#chartSec">Chart</a><a href="#window">This window</a><a href="#depthSec">Depth</a><a href="#marketsSec">Markets</a><a href="#record">Track record</a><a href="#inputs">Model inputs</a><a href="#rules">How it works</a>
 </nav>
 
 <main>
+  <section class="sec chartsec" id="chartSec" aria-label="Chart">
+    <div class="sec-h"><h2>Chart</h2><span class="h-note">Binance BTC/USDT. Lines, zones and pattern tags are chart readings for information, not tested signals. Tap anything for what it means.</span></div>
+    <div id="chartMount"></div>
+  </section>
+
   <div class="duo">
   <section class="sec win" id="window" aria-label="Current window">
     <div class="sec-h"><h2>This window</h2><span class="tag num" id="winId">—</span></div>
@@ -150,22 +158,16 @@
       </details>
   </section>
 
-  <section class="sec chartsec" id="chartSec" aria-label="Chart">
-    <div class="sec-h"><h2>Chart</h2><span class="h-note">Binance prices</span>
-      <div class="chart-ctl"><label class="zt"><input type="checkbox" id="zonesToggle"> OB / FVG zones</label>
-        <span class="tag seg" role="group" aria-label="Chart timeframe" id="tfSeg">
-          <button type="button" data-tf="m1" aria-pressed="false">1m</button>
-          <button type="button" data-tf="m5" aria-pressed="true">5m</button>
-          <button type="button" data-tf="m15" aria-pressed="false">15m</button>
-        </span></div>
-    </div>
-    <div class="chart-wrap"><canvas id="chart" role="img" aria-label="Candlestick chart with the price to beat"></canvas></div>
-    <div class="chart-legend">
-        <span><i style="background:#e9eef6"></i>Price to beat (Binance equivalent)</span>
-        <span class="zone-lg"><i style="background:rgba(233,238,246,.25)"></i>Nearest opposing zone (with OB / FVG zones on)</span>
-      </div>
+  <section class="sec" id="depthSec" aria-label="Order book and trades">
+    <div class="sec-h"><h2>Depth</h2><span class="h-note">Binance spot order book and trades, and Polymarket's books for this window.</span></div>
+    <div id="depthMount"></div>
   </section>
   </div>
+
+  <section class="sec" id="marketsSec" aria-label="Markets">
+    <div class="sec-h"><h2>Markets</h2><span class="h-note">Polymarket Up/Down odds across markets. Our model covers BTC 5-minute only; other rows are odds, not calls.</span></div>
+    <div id="scanMount"></div>
+  </section>
 
   <section class="sec" id="record" aria-label="Track record">
     <div class="sec-h"><h2>Track record</h2><span class="h-note">Paper calls logged in this browser at real Polymarket prices. Unproven until 200 settle.</span></div>
@@ -321,16 +323,20 @@
 <footer>Informational tool, not financial advice. No signal system guarantees a win rate. Polymarket settles on Chainlink BTC/USD, which sits about $10–100 below Binance and disagrees with Binance on direction in roughly 1 window in 10.</footer>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261223104342"></script>
-<script src="js/engine.js?v=20261223104342"></script>
-<script src="js/data.js?v=20261223104342"></script>
-<script src="js/preopen.js?v=20261223104342"></script>
-<script src="js/inwin.js?v=20261223104342"></script>
-<script src="js/fade.js?v=20261223104342"></script>
-<script src="js/forecast.js?v=20261223104342"></script>
-<script src="js/poly.js?v=20261223104342"></script>
-<script src="js/scalp.js?v=20261223104342"></script>
-<script src="js/ui.js?v=20261223104342"></script>
-<script src="js/app.js?v=20261223104342"></script>
+<script src="js/indicators.js?v=20261223132640"></script>
+<script src="js/engine.js?v=20261223132640"></script>
+<script src="js/data.js?v=20261223132640"></script>
+<script src="js/preopen.js?v=20261223132640"></script>
+<script src="js/inwin.js?v=20261223132640"></script>
+<script src="js/fade.js?v=20261223132640"></script>
+<script src="js/forecast.js?v=20261223132640"></script>
+<script src="js/rounds.js?v=20261223132640"></script>
+<script src="js/chart.js?v=20261223132640"></script>
+<script src="js/depth.js?v=20261223132640"></script>
+<script src="js/scanner.js?v=20261223132640"></script>
+<script src="js/poly.js?v=20261223132640"></script>
+<script src="js/scalp.js?v=20261223132640"></script>
+<script src="js/ui.js?v=20261223132640"></script>
+<script src="js/app.js?v=20261223132640"></script>
 </body>
 </html>

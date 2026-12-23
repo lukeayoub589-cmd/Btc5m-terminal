@@ -1,0 +1,127 @@
+/* Market depth module (js/depth.js): Binance order book, liquidity walls, trade tape, Polymarket books.
+ * Colour rule: green, red and amber mean "the call" on this page, so they are not used here.
+ * Bids / buys = indigo, asks / sells = soft white-grey, and every row also says it in words. */
+.dp {
+  --dp-bid: var(--accent, #a5b4fc);
+  --dp-bid-bg: rgba(129, 140, 248, .17);
+  --dp-bid-edge: rgba(129, 140, 248, .32);
+  --dp-ask: #e2e4ec;
+  --dp-ask-bg: rgba(255, 255, 255, .075);
+  --dp-ask-edge: rgba(255, 255, 255, .16);
+  position: relative;
+  container: dp / inline-size;
+  font: 13px/1.4 var(--sans, system-ui, sans-serif);
+  color: var(--ink, #f4f5f8);
+  font-variant-numeric: tabular-nums;
+}
+.dp [hidden] { display: none !important; }
+.dp button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; min-height: 0; text-align: inherit; }
+.dp-tip { cursor: help; text-decoration: underline dotted rgba(255, 255, 255, .3); text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 4px; }
+.dp-tip:hover, .dp-tip[aria-expanded="true"] { text-decoration-color: var(--accent, #a5b4fc); color: var(--ink, #f4f5f8); }
+.dp-h { font: 600 14px/1.3 var(--head, var(--sans)); color: var(--ink, #f4f5f8); letter-spacing: -.005em; }
+.dp-note, .dp-age, .dp-foot { color: var(--dim, #7d8496); font-size: 12px; }
+.dp-age { text-align: right; }
+
+/* ---------- liquidity watch ---------- */
+.dp-watch { margin-bottom: 12px; }
+.dp-watch-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 8px; }
+.dp-walls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.dp-wall { display: flex; flex-direction: column; gap: 1px; padding: 9px 11px 10px; border-radius: 14px; border: 1px solid var(--edge, rgba(255, 255, 255, .08)); background: rgba(10, 11, 16, .55); }
+.dp-wb { border-color: var(--dp-bid-edge); background: linear-gradient(160deg, rgba(129, 140, 248, .13), rgba(10, 11, 16, .55) 70%); }
+.dp-wa { border-color: var(--dp-ask-edge); background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(10, 11, 16, .55) 70%); }
+.dp-wl { align-self: flex-start; font-size: 12.5px; font-weight: 600; }
+.dp-wb .dp-wl { color: var(--dp-bid); }
+.dp-wa .dp-wl { color: var(--dp-ask); }
+.dp-wall-usd { font: 600 19px/1.25 var(--sans); letter-spacing: -.01em; color: var(--ink, #f4f5f8); }
+.dp-wall-sub { font-size: 12px; color: var(--mute, #a9afbd); }
+.dp-wall-pct { font-size: 12px; color: var(--dim, #7d8496); }
+.dp-wall-pct:empty { display: none; }
+.dp-wall-note { font-size: 11.5px; color: var(--dim, #7d8496); }
+.dp-wall-note:empty { display: none; }
+
+/* ---------- tabs ---------- */
+.dp-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--glass, rgba(255, 255, 255, .035)); border: 1px solid var(--edge, rgba(255, 255, 255, .08)); }
+.dp-tabs button[role="tab"] { flex: 1 1 0; min-height: 34px; padding: 0 6px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--mute, #a9afbd); white-space: nowrap; text-align: center; cursor: pointer; }
+.dp-tabs button[role="tab"]:hover { color: var(--ink, #f4f5f8); }
+.dp-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, .1); color: var(--ink, #f4f5f8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+
+/* ---------- panels ---------- */
+.dp-ph { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; margin: 12px 0 6px; }
+.dp-ph .dp-h { font-size: 13.5px; }
+.dp-empty { padding: 18px 8px; text-align: center; color: var(--dim, #7d8496); font-size: 13px; }
+.dp-none { padding: 6px 8px; color: var(--dim, #7d8496); font-size: 12px; }
+.dp-foot { margin-top: 6px; padding: 0 8px; }
+.dp-foot:empty { display: none; }
+
+/* rows: a grid per row with a size bar behind it */
+.dp-rows { display: flex; flex-direction: column; gap: 2px; }
+.dp-row {
+  --dp-cols: 2.8em minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  position: relative; display: grid; grid-template-columns: var(--dp-cols); align-items: center; gap: 0 8px;
+  min-height: 25px; padding: 0 8px; border-radius: 7px; font-size: 12.5px;
+}
+.dp-row::before { content: ''; position: absolute; top: 1px; bottom: 1px; right: 0; width: var(--w, 0%); border-radius: 6px; background: var(--dp-ask-bg); pointer-events: none; }
+.dp-row.dp-b::before { background: var(--dp-bid-bg); }
+.dp-row > span { position: relative; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-row > span:first-child { text-align: left; }
+.dp-hrow { min-height: 24px; font-size: 12px; color: var(--dim, #7d8496); }
+.dp-hrow::before { display: none; }
+.dp-hrow .dp-tip { color: var(--dim, #7d8496); }
+.dp-hrow .dp-tip:hover, .dp-hrow .dp-tip[aria-expanded="true"] { color: var(--ink, #f4f5f8); }
+.dp-side { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.dp-b .dp-side, .dp-b .dp-px { color: var(--dp-bid); }
+.dp-a .dp-side { color: var(--mute, #a9afbd); }
+.dp-a .dp-px { color: var(--dp-ask); }
+.dp-usd { color: var(--ink, #f4f5f8); font-weight: 500; }
+.dp-time { color: var(--mute, #a9afbd); }
+.dp-row > .dp-chip { justify-self: end; }
+.dp-chip { display: inline-block; min-width: 3.1em; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; text-align: center !important; line-height: 1.5; }
+.dp-buy { color: var(--dp-bid); background: rgba(129, 140, 248, .16); }
+.dp-sell { color: var(--dp-ask); background: rgba(255, 255, 255, .08); }
+.dp-l-latest .dp-row, .dp-l-largest .dp-row { --dp-cols: minmax(0, 1fr) 4.2em minmax(0, 1.25fr) minmax(0, 1fr); }
+.dp-l-latest .dp-row > span:nth-child(2), .dp-l-largest .dp-row > span:nth-child(2) { text-align: center; justify-self: center; }
+
+/* ladder: asks above the mid, bids below (narrow); bids | asks side by side (wide) */
+.dp-lad-wide { container: dplad / inline-size; }
+.dp-lad-in { display: grid; grid-template-areas: "a" "m" "b"; grid-template-columns: minmax(0, 1fr); }
+.dp-g-a { grid-area: a; }
+.dp-g-b { grid-area: b; }
+.dp-mid { grid-area: m; }
+.dp-g-a .dp-rows { flex-direction: column-reverse; }
+.dp-g-b .dp-hrow { display: none; }
+.dp-mid { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0; padding: 6px 8px; border-top: 1px dashed var(--edge2, rgba(255, 255, 255, .14)); border-bottom: 1px dashed var(--edge2, rgba(255, 255, 255, .14)); font-size: 12.5px; color: var(--mute, #a9afbd); }
+.dp-mid b { color: var(--ink, #f4f5f8); font-weight: 600; }
+.dp-mid-r { color: var(--dim, #7d8496); font-size: 12px; }
+@container dplad (min-width: 520px) {
+  .dp-lad-in { grid-template-areas: "m m" "b a"; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
+  .dp-g-a .dp-rows { flex-direction: column; }
+  .dp-g-b .dp-hrow { display: grid; }
+  .dp-mid { margin: 0 0 6px; }
+}
+
+/* Polymarket: Up and Down books stacked on phones, side by side when there is room */
+.dp-pm { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.dp-pmb { padding: 10px 6px 6px; border-radius: 14px; border: 1px solid var(--edge, rgba(255, 255, 255, .08)); background: rgba(10, 11, 16, .45); }
+.dp-pmb-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 8px 4px; }
+.dp-pmb-h b { font: 700 14px/1.2 var(--head, var(--sans)); color: var(--ink, #f4f5f8); }
+@container dp (min-width: 600px) {
+  .dp-pm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+/* popover */
+.dp-pop {
+  position: absolute; z-index: 40; width: min(300px, 100%); padding: 10px 12px 11px; border-radius: 12px;
+  background: rgba(22, 24, 33, .97); border: 1px solid var(--edge2, rgba(255, 255, 255, .14));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  font-size: 13px; line-height: 1.45; color: var(--mute, #a9afbd); font-variant-numeric: normal;
+}
+.dp-pop b { display: block; margin-bottom: 3px; font: 600 13.5px/1.3 var(--head, var(--sans)); color: var(--ink, #f4f5f8); }
+
+@container dp (max-width: 330px) {
+  .dp-tabs button[role="tab"] { font-size: 12px; padding: 0 3px; }
+  .dp-row { gap: 0 6px; padding: 0 6px; font-size: 12px; }
+}
+@container dp (min-width: 560px) {
+  .dp-row { font-size: 13px; min-height: 27px; }
+  .dp-wall-usd { font-size: 21px; }
+}
