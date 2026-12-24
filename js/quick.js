@@ -77,6 +77,8 @@
   const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   const usd2 = v => fin(v) ? (v < 0 ? MINUS : '') + '$' + nf2.format(Math.abs(v)) : DASH;
   const usd0 = v => fin(v) ? (v < 0 ? MINUS : '') + '$' + nf0.format(Math.abs(v)) : DASH;
+  let SH = 0; // Binance minus Chainlink for this frame (0 until known)
+  const cu0 = v => usd0(fin(v) ? v - SH : v), cu2 = v => usd2(fin(v) ? v - SH : v); // Binance price on Chainlink's scale
   const amt = v => !fin(v) ? DASH : Math.abs(v) >= 10 ? '$' + nf0.format(Math.abs(v)) : '$' + Math.abs(v).toFixed(2); // size of a move, no sign
   const sgnUsd = v => !fin(v) ? DASH : (v >= 0 ? '+' : MINUS) + '$' + nf2.format(Math.abs(v));
   const big = v => !fin(v) ? DASH : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(1) + 'K' : '$' + v.toFixed(0);
@@ -116,7 +118,7 @@
   const TEMPLATE = `
 <div class="qv-top">
   <div class="qv-px" role="button" tabindex="0" data-qx="price">
-    <div class="qv-lbl"><i class="qv-dot" data-k="dot"></i>Bitcoin · Binance spot</div>
+    <div class="qv-lbl"><i class="qv-dot" data-k="dot"></i>Bitcoin · Chainlink est.</div>
     <div class="qv-big num" data-k="px">—</div>
     <div class="qv-sub num" data-k="cl">Chainlink est. —</div>
   </div>
@@ -128,17 +130,12 @@
 </div>
 <div class="qv-cards">
   <section class="qv-card qv-c5" data-k="c5" data-state="wait" aria-label="5 minute market: our call">
-    <div class="qv-ch"><span class="qv-ct">Our 5-minute call</span><span class="qv-pill">Unproven</span><span class="qv-left num" role="button" tabindex="0" data-qx="left5" data-k="left5">—</span></div>
+    <div class="qv-ch"><span class="qv-ct">5 Minute</span><span class="qv-pill">Our call</span><span class="qv-left num" role="button" tabindex="0" data-qx="left5" data-k="left5">—</span></div>
     <div class="qv-wrow">
       <span class="qv-word" role="button" tabindex="0" data-qx="word5" data-k="word5">WAIT</span>
       <span class="qv-st" role="button" tabindex="0" data-qx="state5" data-k="st5">—</span>
     </div>
     <div class="qv-stsub" role="button" tabindex="0" data-qx="state5" data-k="st5b">—</div>
-    <p class="qv-plain" role="button" tabindex="0" data-qx="word5" data-k="plain5">Loading…</p>
-    <div class="qv-mx" data-k="mx5" hidden>
-      <div role="button" tabindex="0" data-qx="callpx"><span>Most to pay</span><b class="num" data-k="max5">—</b></div>
-      <div role="button" tabindex="0" data-qx="callpx"><span>Price now</span><b class="num" data-k="now5">—</b></div>
-    </div>
     <div class="qv-rows">
       <div class="qv-r" role="button" tabindex="0" data-qx="ptb5"><span>5m target</span><b class="num" data-k="ptb5">—</b></div>
       <div class="qv-r" role="button" tabindex="0" data-qx="dist5"><span>Distance</span><b class="num" data-k="dist5">—</b></div>
@@ -430,7 +427,7 @@
         else if (cs1[i].t === T1 - 60e3) prev1m = cs1[i];
       }
       return {
-        now, live, liveSrc, priceAt, d5: d5 && fin(num(d5.v)) ? d5 : null, chain, chainSrc: liveSrc === 'page' && chl != null ? 'page' : chain != null ? 'derived' : null, basis,
+        now, live, liveSrc, priceAt, sh: (SH = fin(basis) ? basis : 0), d5: d5 && fin(num(d5.v)) ? d5 : null, chain, chainSrc: liveSrc === 'page' && chl != null ? 'page' : chain != null ? 'derived' : null, basis,
         c5: c5ok ? c5 : null, w5, el5: (now - w5) / 1000, ptb5, ptb5src: p5 ? p5.src : null,
         odds: call(opts.odds5), today: call(opts.today5), r5: call(opts.rounds5), avg: num(call(opts.avgLock5)), fc,
         m15, w15, el15: (now - w15) / 1000, ptb15, r15: call(opts.rounds15), walls: call(opts.walls), flow: getFlow(),
@@ -457,8 +454,8 @@
       return { dir, share, mv, word: dir > 0 ? 'Buyer pressure' : dir < 0 ? 'Seller pressure' : 'Balanced' };
     }
     function paintTop(m) {
-      set('px', usd2(m.live));
-      set('cl', 'Chainlink est. ' + usd2(m.chain));
+      set('px', usd2(m.chain));
+      set('cl', 'Binance spot ' + usd2(m.live));
       const fresh = m.priceAt > 0 && Date.now() - m.priceAt < 10000;
       attr('dot', 'data-live', fin(m.live) && fresh ? '1' : '0');
       const c = condition(m);
@@ -484,7 +481,7 @@
     function paintCard5(m) {
       const ci = callInfo(m);
       const left = 300 - m.el5;
-      set('left5', `${mmss(Math.max(0, left))} left`);
+      set('left5', mmss(left));
       const word = ci ? ci.word : DASH;   // no call feed: no word (WAIT would claim our rule said wait)
       set('word5', word);
       attr('c5', 'data-state', word === 'UP' ? 'up' : word === 'DOWN' ? 'down' : ci ? 'wait' : 'none');
@@ -505,19 +502,6 @@
       const over = !!(ci && ci.dir && ci.max != null && askNow != null && askNow > ci.max + 1e-9 && left > 0);
       set('callpx', ci && ci.dir ? (over ? `${cents(askNow)}, over max: skip` : `@ ${cents(ci.price)}` + (ci.max != null ? ` · max ${cents(ci.max)}` : '')) : DASH);
       attr('callpx', 'data-over', over ? '1' : null);
-      // Plain words for the simple Quick view: what to do now, the most to pay and the price now.
-      let plain;
-      if (!ci) plain = 'Call feed unavailable. Don\u2019t act on this screen.';
-      else if (ci.dir) plain = over ? `${ci.word} now costs ${cents(askNow)}, more than the ${cents(ci.max)} limit. Skip it.`
-        : `Our pick for this window is ${ci.word}. Pay ${ci.max != null ? cents(ci.max) + ' or less' : 'no more than the max'}, then hold to the end. Paper only for now.`;
-      else if (ci.state === 'done' || m.el5 > 280) plain = 'No call this window. Do nothing.';
-      else if (ci.state === 'waiting' || m.el5 < 10) plain = 'The window just opened. Checks start in a few seconds. Do nothing yet.';
-      else plain = 'No call yet. Do nothing. It keeps checking until 0:20 is left.';
-      set('plain5', plain);
-      attr('mx5', 'hidden', ci && ci.dir ? null : '');
-      set('max5', ci && ci.dir && ci.max != null ? cents(ci.max) : DASH);
-      set('now5', askNow != null ? cents(askNow) : DASH);
-      attr('now5', 'data-over', over ? '1' : null);
       const t = m.today;
       if (!t || typeof t !== 'object') { set('today5', DASH); set('open5', ''); }
       else {
@@ -595,9 +579,9 @@
       const tf = st.tf, A = m.A;
       set('chT', st.last3 ? `${tf} · last 3` : `${tf} candles`);
       set('supL', tf);
-      set('sup', A ? usd0(A.sup) : DASH); set('res', A ? usd0(A.res) : DASH); set('vwap', A ? usd0(A.vwap) : DASH);
+      set('sup', A ? cu0(A.sup) : DASH); set('res', A ? cu0(A.res) : DASH); set('vwap', A ? cu0(A.vwap) : DASH);
       const ob = A && A.obNear;
-      set('ob', ob ? `${ob.side < 0 ? 'Bearish' : 'Bullish'} order block · ${tf} ${usd0(ob.lo)}–${usd0(ob.hi)}` : `No ${tf} order block near`);
+      set('ob', ob ? `${ob.side < 0 ? 'Bearish' : 'Bullish'} order block · ${tf} ${cu0(ob.lo)}–${cu0(ob.hi)}` : `No ${tf} order block near`);
       attr('ob', 'data-side', ob ? ob.side : 0);
       const iv = TF[tf];
       set('cdn', m.cs.length ? `Candle closes in ${mmss((Math.floor(m.now / iv) * iv + iv - m.now) / 1000)}` : '');
@@ -682,10 +666,10 @@
       const span = hi - lo, reach = span * 1.5, lo0 = lo, hi0 = hi;
       const near = q => fin(q) && q >= lo0 - reach && q <= hi0 + reach;
       const L = [];
-      if (fin(m.t5B)) L.push({ p: m.t5B, kind: 'ptb5', label: '5m target (spot)', short: '5m', pri: 9, help: 'ptb5', fmt: usd2 });
-      if (fin(m.t15B)) L.push({ p: m.t15B, kind: 'ptb15', label: '15m target (spot)', short: '15m', pri: 8, help: 'ptb15', fmt: usd2 });
-      if (fin(A.res)) L.push({ p: A.res, kind: 'lvl', label: `${tf} resist.`, short: 'R', pri: 6, help: 'res', fmt: usd0 });
-      if (fin(A.sup)) L.push({ p: A.sup, kind: 'lvl', label: `${tf} support`, short: 'S', pri: 6, help: 'sup', fmt: usd0 });
+      if (fin(m.t5B)) L.push({ p: m.t5B, kind: 'ptb5', label: '5m target', short: '5m', pri: 9, help: 'ptb5', fmt: cu2 });
+      if (fin(m.t15B)) L.push({ p: m.t15B, kind: 'ptb15', label: '15m target', short: '15m', pri: 8, help: 'ptb15', fmt: cu2 });
+      if (fin(A.res)) L.push({ p: A.res, kind: 'lvl', label: `${tf} resist.`, short: 'R', pri: 6, help: 'res', fmt: cu0 });
+      if (fin(A.sup)) L.push({ p: A.sup, kind: 'lvl', label: `${tf} support`, short: 'S', pri: 6, help: 'sup', fmt: cu0 });
       for (const l of L) { l.off = !near(l.p); if (!l.off) { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); } }
       const ob = A.obNear && near(A.obNear.lo) && near(A.obNear.hi) ? A.obNear : null;
       if (ob) { lo = Math.min(lo, ob.lo); hi = Math.max(hi, ob.hi); }
@@ -776,7 +760,7 @@
 
       // ---- right-side tags, stacked so they never overlap, with short leader lines
       const tags = [];
-      if (fin(m.live)) tags.push({ p: m.live, kind: 'live', label: 'BTC', short: 'BTC', pri: 10, help: 'price', fmt: usd0 });
+      if (fin(m.live)) tags.push({ p: m.live, kind: 'live', label: SH ? 'BTC est.' : 'BTC', short: 'BTC', pri: 10, help: 'price', fmt: cu0 });
       for (const l of L) tags.push(l);
       const avail = pBot - pTop;
       let twoLine = true, th = 24, tg = 3, compact = false;
@@ -805,7 +789,7 @@
           { const lab = arrow + t.label.toUpperCase(); let fs = compact ? 7.5 : 8.5; g.font = `600 ${fs}px ${FONT}`; if (g.measureText(lab).width > tw - 10) { fs -= 1; g.font = `600 ${fs}px ${FONT}`; } g.fillStyle = S.lab; g.fillText(fitText(lab, tw - 10), tx + 5, top + (compact ? 8.5 : 10)); }
           g.font = `600 ${narrow || compact ? 10 : 10.5}px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(t.fmt(t.p), tw - 9), tx + 5, top + (compact ? 18 : 20.5));
         } else {
-          g.font = `600 9.5px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(arrow + t.short + ' ' + usd0(t.p), tw - 9), tx + 5, top + 11);
+          g.font = `600 9.5px ${FONT}`; g.fillStyle = S.tx; g.fillText(fitText(arrow + t.short + ' ' + t.fmt(t.p).replace(/\.\d\d$/, ''), tw - 9), tx + 5, top + 11);
         }
         hits.push({ x: tx, y: top, w: tw, h: th, z: 4, key: t.help });
       }
@@ -892,7 +876,8 @@
         const pw = pc.dir > 0 ? 'UP' : 'DOWN';
         out.push({ type: 'precall', pri: 99, head: 'Before-open call', text: `Our before-open rule calls ${pw} for the ${hm(pc.w)} window${fin(pc.lead) ? `, made ${pc.lead}:00 before the open` : ''}.${fin(num(pc.max)) ? ` Most it allows: ${cents(num(pc.max))}.` : ''} Unproven. Hold to result.`, done: () => { cm.preSeen = pc.w; } });
       }
-      if (!fin(p)) return out;
+      // Price comments wait until the Binance-Chainlink gap is known, so their prices are on the price-to-beat scale.
+      if (!fin(p) || !m.sh) return out;
       const k = m.cur1m, atr = m.atr1 || 0;
 
       // RANGE WATCH and 5M / 15M LEAN: BTC beyond the previous 1-minute candle's low (high).
@@ -914,13 +899,13 @@
             const both = lean.length === 2, word = dir < 0 ? 'DOWN' : 'UP';
             const head = both ? '5m / 15m lean · unofficial' : `${lean[0].mk} lean · unofficial`;
             const txt = both
-              ? `BTC held ${side} the last 1-minute ${what} (${usd0(lvl)}) for 3 s, ${amt(lean[0].d)} ${side} the 5m and ${amt(lean[1].d)} ${side} the 15m target. Both lean ${word} for now.`
-              : `BTC held ${side} the last 1-minute ${what} (${usd0(lvl)}) for 3 s, ${amt(lean[0].d)} ${side} the ${lean[0].mk} price to beat. The ${lean[0].mk} round leans ${word} for now.`;
+              ? `BTC held ${side} the last 1-minute ${what} (${cu0(lvl)}) for 3 s, ${amt(lean[0].d)} ${side} the 5m and ${amt(lean[1].d)} ${side} the 15m target. Both lean ${word} for now.`
+              : `BTC held ${side} the last 1-minute ${what} (${cu0(lvl)}) for 3 s, ${amt(lean[0].d)} ${side} the ${lean[0].mk} price to beat. The ${lean[0].mk} round leans ${word} for now.`;
             out.push({ type: 'lean', pri: 90, head, text: txt, note: true, speech: 'Unofficial lean, not our call. ' + txt,
               done: () => { cm.brk.done[dir] = true; for (const l of lean) { if (l.mk === '5m') cm.lean5 = m.w5; else cm.lean15 = m.w15; } } });
           } else if (hold < RANGE_HOLD) cm.reserve = true;
           else {
-            const txt = `BTC just broke the last 1-minute ${what} (${usd0(lvl)}) and held 2 s.` + rel5(m);
+            const txt = `BTC just broke the last 1-minute ${what} (${cu0(lvl)}) and held 2 s.` + rel5(m);
             out.push({ type: 'range', pri: 80, head: 'Range watch', text: txt, done: () => { cm.brk.done[dir] = true; } });
           }
         }
@@ -945,7 +930,7 @@
         const zk = z.side + ':' + z.t;
         if (!(cm.obSeen.get(zk) > now - 180000)) {
           const bear = z.side < 0;
-          out.push({ type: 'ob', pri: 60, head: 'Order block watch', text: `BTC is inside a 1-minute ${bear ? 'bearish' : 'bullish'} order block (${usd0(z.lo)}–${usd0(z.hi)}), where a sharp ${bear ? 'drop' : 'rise'} began.`, done: () => cm.obSeen.set(zk, now) });
+          out.push({ type: 'ob', pri: 60, head: 'Order block watch', text: `BTC is inside a 1-minute ${bear ? 'bearish' : 'bullish'} order block (${cu0(z.lo)}–${cu0(z.hi)}), where a sharp ${bear ? 'drop' : 'rise'} began.`, done: () => cm.obSeen.set(zk, now) });
         }
       }
 
@@ -971,15 +956,15 @@
         if (side !== cm.pm.side) { cm.pm.side = side; cm.pm.since = now; }
         const thrOpen = Math.max(0.25 * atr, 3);
         if (age >= 10000 && side !== 0 && now - cm.pm.since >= 2000) {
-          if (side < 0 && k.h - k.o >= thrOpen && !onceDo('lost' + k.t)) out.push({ type: 'move', pri: 40, head: 'Price movement', text: `The 1-minute candle lost its open at ${usd0(k.o)}. It had been up ${amt(k.h - k.o)}; BTC is now ${amt(k.o - p)} below it.`, done: () => cm.once.add('lost' + k.t) });
-          if (side > 0 && k.o - k.l >= thrOpen && !onceDo('back' + k.t)) out.push({ type: 'move', pri: 40, head: 'Price movement', text: `The 1-minute candle reclaimed its open at ${usd0(k.o)} after being down ${amt(k.o - k.l)}. BTC is now ${amt(p - k.o)} above it.`, done: () => cm.once.add('back' + k.t) });
+          if (side < 0 && k.h - k.o >= thrOpen && !onceDo('lost' + k.t)) out.push({ type: 'move', pri: 40, head: 'Price movement', text: `The 1-minute candle lost its open at ${cu0(k.o)}. It had been up ${amt(k.h - k.o)}; BTC is now ${amt(k.o - p)} below it.`, done: () => cm.once.add('lost' + k.t) });
+          if (side > 0 && k.o - k.l >= thrOpen && !onceDo('back' + k.t)) out.push({ type: 'move', pri: 40, head: 'Price movement', text: `The 1-minute candle reclaimed its open at ${cu0(k.o)} after being down ${amt(k.o - k.l)}. BTC is now ${amt(p - k.o)} above it.`, done: () => cm.once.add('back' + k.t) });
         }
         // CANDLE RECOVERY / PULLBACK: moved well off this minute's low (high).
         const off = Math.max(0.4 * atr, 3);
         if (age >= 8000 && rng > 0) {
           const rel = Math.abs(p - k.o) < 0.5 ? 'right at the open' : `${amt(p - k.o)} ${p > k.o ? 'above' : 'below'} the open`;
-          if (k.o - k.l >= off / 2 && p - k.l >= off && p - k.l >= 0.5 * rng && !onceDo('rec' + k.t)) out.push({ type: 'recovery', pri: 35, head: 'Candle recovery', text: `Buyers lifted BTC ${amt(p - k.l)} off this minute\u2019s low (${usd0(k.l)}). It is now ${rel}.`, done: () => cm.once.add('rec' + k.t) });
-          if (k.h - k.o >= off / 2 && k.h - p >= off && k.h - p >= 0.5 * rng && !onceDo('pull' + k.t)) out.push({ type: 'pullback', pri: 35, head: 'Candle pullback', text: `BTC slipped ${amt(k.h - p)} from this minute\u2019s high (${usd0(k.h)}). It is now ${rel}.`, done: () => cm.once.add('pull' + k.t) });
+          if (k.o - k.l >= off / 2 && p - k.l >= off && p - k.l >= 0.5 * rng && !onceDo('rec' + k.t)) out.push({ type: 'recovery', pri: 35, head: 'Candle recovery', text: `Buyers lifted BTC ${amt(p - k.l)} off this minute\u2019s low (${cu0(k.l)}). It is now ${rel}.`, done: () => cm.once.add('rec' + k.t) });
+          if (k.h - k.o >= off / 2 && k.h - p >= off && k.h - p >= 0.5 * rng && !onceDo('pull' + k.t)) out.push({ type: 'pullback', pri: 35, head: 'Candle pullback', text: `BTC slipped ${amt(k.h - p)} from this minute\u2019s high (${cu0(k.h)}). It is now ${rel}.`, done: () => cm.once.add('pull' + k.t) });
         }
         // FORMING CANDLE: late in the minute, close to its high (low).
         const sec = age / 1000;
@@ -999,7 +984,7 @@
     function idleText(m) {
       const opts2 = [];
       if (dist5(m) != null) { const d = dist5(m); opts2.push(`No new break. BTC is ${amt(d)} ${d >= 0 ? 'above' : 'below'} the 5m target${m.d5 && m.d5.avg ? ' (60 s average)' : ''} with ${mmss(300 - m.el5)} left.`); }
-      if (m.prev1m) opts2.push(`Watching the last 1-minute range: high ${usd0(m.prev1m.h)}, low ${usd0(m.prev1m.l)}. A hold beyond either gets a note.`);
+      if (m.prev1m) opts2.push(`Watching the last 1-minute range: high ${cu0(m.prev1m.h)}, low ${cu0(m.prev1m.l)}. A hold beyond either gets a note.`);
       if (m.flow) { const sh = m.flow.buy / (m.flow.buy + m.flow.sell); opts2.push(`Last 60 seconds: buyers ${pct0(sh)}, sellers ${pct0(1 - sh)} of ${big(m.flow.buy + m.flow.sell)} traded.` + (sh >= 0.45 && sh <= 0.55 ? ' No clear side.' : sh > 0.55 ? ' Buyers took more.' : ' Sellers took more.')); }
       opts2.push('Watching for our next call or a clear move.');
       const s = opts2[cm.idleIx % opts2.length];
@@ -1106,13 +1091,13 @@
       const tf = st.tf, A = m.A || {};
       const ci = callInfo(m);
       const H = {
-        price: ['Bitcoin price', `Live BTC/USDT on Binance spot${m.liveSrc === 'own' ? ' (last 1-second candle)' : ''}. Polymarket settles on Chainlink\u2019s BTC/USD price, which usually sits a few dollars away, so distances on the cards use our Chainlink estimate${m.chain != null ? ` (${usd2(m.chain)} now)` : ''}. Market settlement is separate from this number.`],
+        price: ['Bitcoin price', `Polymarket settles on Chainlink\u2019s BTC/USD price. The big number is our estimate of it: live Binance BTC/USDT${m.liveSrc === 'own' ? ' (last 1-second candle)' : ''} (${usd2(m.live)}) minus the usual gap between the two${fin(m.basis) ? ` (${sgnUsd(m.basis)})` : ''}. The chart, levels and comments use the same scale, so they line up with the price to beat. Walls are Binance\u2019s own order book.`],
         cond: ['Market condition · 1m', `From the last 60 s of Binance trades and the forming 1-minute candle. Buyer pressure: buyers took 60% or more of the traded dollars, or 55% or more while the candle is at or above its open. Seller pressure is the mirror. Otherwise Balanced. It describes the last minute, not how the window will end.`],
         left5: ['Time left', 'Time until this 5-minute Polymarket window closes and settles. The next window starts straight away.'],
         left15: ['Time left', 'Time until this 15-minute Polymarket window closes and settles.'],
         word5: ['Our 5m call', 'Our own in-window rule for this 5-minute window. WAIT means no call (yet). It checks every 10 s from 0:10 to 4:40 and makes at most one call per window; after that it is locked. Unproven: the 200-call paper count is still running. In past tests it lost about 1.6% a call when bought 12 s after the call (16,423 calls, Feb 12\u2013Aug 13 2026, 5% fee).'],
         state5: ['Call state', !ci ? 'Our call feed is not available right now, so nothing is shown.' : ci.dir ? `Our rule called ${ci.word} ${ci.at != null ? mmss(ci.at) + ' into the window' : ''}. One call per window: it will not change or flip before the result.` : m.el5 > 280 || ci.state === 'done' ? 'The last check (4:40) passed without a call, so this round is a Pass.' : m.el5 < 10 ? 'The window just opened. The first check is at 0:10.' : 'Checks run every 10 s from 0:10 to 4:40. If none passes, the round is a Pass.'],
-        ptb5: ['5m price to beat', `Chainlink BTC/USD at the start of this window${m.ptb5src === 'estimate' ? ' (our estimate: Polymarket has not published it yet)' : ''}: ${usd2(m.ptb5)}. UP wins if Chainlink finishes at or above it, DOWN if below.${m.basis != null && m.t5B != null ? ` The chart is Binance spot, so its \u201c5m target (spot)\u201d line is this price plus the Binance\u2013Chainlink gap (${sgnUsd(m.basis)}) = ${usd2(m.t5B)}, to line up with the candles. The official number is the one on this card.` : ''}`],
+        ptb5: ['5m price to beat', `Chainlink BTC/USD at the start of this window${m.ptb5src === 'estimate' ? ' (our estimate: Polymarket has not published it yet)' : ''}: ${usd2(m.ptb5)}. UP wins if Chainlink finishes at or above it, DOWN if below.`],
         dist5: ['Distance to the 5m target', m.d5 && m.d5.avg ? `In the last minute Polymarket settles on the average of Chainlink\u2019s price over the final 60 s, so this is our estimate of that average (seconds already in, plus the price now for the rest) minus the price to beat: ${sgnUsd(num(m.d5.v))}. Above means UP is ahead; it can still cross.` : `Our Chainlink estimate now minus the 5m price to beat: ${dist5(m) != null ? sgnUsd(dist5(m)) : DASH}. Above means BTC is on the UP side right now; it can still cross.`],
         odds5: ['Polymarket odds (5m)', `Midpoints of the best bid and ask for UP and DOWN in this window: roughly the market\u2019s chance. Buying costs the ask plus a fee: UP ask ${cents(m.odds && num(m.odds.upAsk))}, DOWN ask ${cents(m.odds && num(m.odds.dnAsk))}.${m.odds && m.odds.oneSided ? ' The book is one-sided right now, so the midpoint is rough.' : ''}`],
         callpx: ['Call price', ci && ci.dir ? `The ask for ${ci.word} when our rule called: ${cents(ci.price)} per share (a share pays $1 if it wins).${ci.max != null ? ` Max ${cents(ci.max)} is the most the rule allows; above it the call is not worth taking.` : ''}` : 'When our rule calls, this shows the price per share at the call and the most the rule allows ("max").'],
@@ -1128,10 +1113,10 @@
         win15: ['Window', 'Start and end of this 15-minute window, in your local time.'],
         note15: fav.hit ? ['Favourite (not a call)', `At ${mmss(fav.hit.at)} into the window, ${fav.hit.side} was priced ${cents(fav.hit.p)} (midpoint). ` + FAV_STATS] : ['No tested 15m rule', 'We have not found a 15-minute rule that made money after fees, so this card shows odds only. At 8:30, 9:30 and 10:30 into the window it notes a side priced 75\u00a2 or more. ' + FAV_STATS],
         strip15: ['Last 15m results', '▲ = the window finished UP, ▼ = it finished DOWN, newest on the left. Polymarket\u2019s official results. These are outcomes, not calls.'],
-        sup: [`${tf} support`, `The nearest swing low below the price on ${tf} candles (a low with 3 higher lows on each side): ${usd0(A.sup)}. Buyers stepped in there before; it can still break.`],
-        res: [`${tf} resistance`, `The nearest swing high above the price on ${tf} candles (a high with 3 lower highs on each side): ${usd0(A.res)}. Price turned down there before; it may or may not again.`],
-        vwap: [`${tf} VWAP 20`, `Average price of the last 20 ${tf} candles, weighted by how much traded in each: ${usd0(A.vwap)}. Roughly where most recent trading happened.`],
-        ob: A.obNear ? [`${A.obNear.side < 0 ? 'Bearish' : 'Bullish'} order block · ${tf}`, `${A.obNear.side < 0 ? 'The last rising candle before a sharp drop' : 'The last falling candle before a sharp rise'} (${usd0(A.obNear.lo)}\u2013${usd0(A.obNear.hi)}). Price sometimes ${A.obNear.side < 0 ? 'stalls' : 'pauses or bounces'} when it comes back into this zone. Information, not a signal.`] : ['Order block', `No ${tf} order block within about 1.5 typical candles of the price. An order block is the last opposite candle before a sharp move; price sometimes reacts when it returns there.`],
+        sup: [`${tf} support`, `The nearest swing low below the price on ${tf} candles (a low with 3 higher lows on each side): ${cu0(A.sup)}. Buyers stepped in there before; it can still break.`],
+        res: [`${tf} resistance`, `The nearest swing high above the price on ${tf} candles (a high with 3 lower highs on each side): ${cu0(A.res)}. Price turned down there before; it may or may not again.`],
+        vwap: [`${tf} VWAP 20`, `Average price of the last 20 ${tf} candles, weighted by how much traded in each: ${cu0(A.vwap)}. Roughly where most recent trading happened.`],
+        ob: A.obNear ? [`${A.obNear.side < 0 ? 'Bearish' : 'Bullish'} order block · ${tf}`, `${A.obNear.side < 0 ? 'The last rising candle before a sharp drop' : 'The last falling candle before a sharp rise'} (${cu0(A.obNear.lo)}\u2013${cu0(A.obNear.hi)}). Price sometimes ${A.obNear.side < 0 ? 'stalls' : 'pauses or bounces'} when it comes back into this zone. Information, not a signal.`] : ['Order block', `No ${tf} order block within about 1.5 typical candles of the price. An order block is the last opposite candle before a sharp move; price sometimes reacts when it returns there.`],
         cdn: ['Candle countdown', `Time until the current ${tf} candle closes.`],
         cw1: ['Previous candle', cwText(A.closed, 2)],
         cw2: ['Latest closed candle', cwText(A.closed, 1)],
@@ -1144,7 +1129,7 @@
       };
       if (key === 'candle' && extra) {
         const k = extra.k, closed = !extra.forming;
-        return [`${extra.label ? extra.label + ' · ' : ''}${tf} candle ${hm(k.t)}`, `Open ${usd2(k.o)}, high ${usd2(k.h)}, low ${usd2(k.l)}, ${closed ? 'close' : 'now'} ${usd2(k.c)} (${sgnUsd(k.c - k.o)}).` + (closed ? ` In words: ${candleWord(k)}.` : ' Still forming.')];
+        return [`${extra.label ? extra.label + ' · ' : ''}${tf} candle ${hm(k.t)}`, `Open ${cu2(k.o)}, high ${cu2(k.h)}, low ${cu2(k.l)}, ${closed ? 'close' : 'now'} ${cu2(k.c)} (${sgnUsd(k.c - k.o)}).` + (closed ? ` In words: ${candleWord(k)}.` : ' Still forming.')];
       }
       return H[key] || null;
     }
@@ -1152,7 +1137,7 @@
       const k = closed && closed[closed.length - back];
       const rules = 'Rules: Fell from high = the top 45%+ of its range is wick (closed well below its high); Low rejected = the bottom 45%+ is wick; Closed near high / low = within 15% of that end; Nearly flat = body under 15% of the range; otherwise Finished higher / lower.';
       if (!k) return 'Not enough candles yet. ' + rules;
-      return `${st.tf} candle at ${hm(k.t)}: open ${usd0(k.o)}, high ${usd0(k.h)}, low ${usd0(k.l)}, close ${usd0(k.c)}. ${rules}`;
+      return `${st.tf} candle at ${hm(k.t)}: open ${cu0(k.o)}, high ${cu0(k.h)}, low ${cu0(k.l)}, close ${cu0(k.c)}. ${rules}`;
     }
     function wallHelp(x, side, where) {
       if (!x || !fin(num(x.usd))) return `No wall data right now. A wall is a large resting ${side} order on Binance spot, ${where} the price.`;

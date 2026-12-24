@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261224003336">
-<link rel="stylesheet" href="css/styles.css?v=20261224003336">
-<link rel="stylesheet" href="css/chart.css?v=20261224003336">
-<link rel="stylesheet" href="css/depth.css?v=20261224003336">
-<link rel="stylesheet" href="css/scanner.css?v=20261224003336">
-<link rel="stylesheet" href="css/quick.css?v=20261224003336">
-<link rel="stylesheet" href="css/analysis.css?v=20261224003336">
-<link rel="stylesheet" href="css/panels.css?v=20261224003336">
+<meta name="build" content="20261224055553">
+<link rel="stylesheet" href="css/styles.css?v=20261224055553">
+<link rel="stylesheet" href="css/chart.css?v=20261224055553">
+<link rel="stylesheet" href="css/depth.css?v=20261224055553">
+<link rel="stylesheet" href="css/scanner.css?v=20261224055553">
+<link rel="stylesheet" href="css/quick.css?v=20261224055553">
+<link rel="stylesheet" href="css/analysis.css?v=20261224055553">
+<link rel="stylesheet" href="css/panels.css?v=20261224055553">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -56,11 +56,11 @@
 
 <!-- Quick view: one phone screen. Its 5-minute card is our call (same calls, same alerts); everything else is information. -->
 <div class="qwrap" id="quickWrap" hidden>
-  <div class="qbar" id="qBar" hidden>
+  <div class="qbar" id="qBar">
     <div class="qpre" id="qPre" data-state="none"><b class="qpre-word" id="qPreWord"></b><span id="qPreTxt">Before-open call: none yet</span></div>
+    <div class="qbar-acts"><a class="qbtn" id="qOpen" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener"><span class="ql">Open on </span>Polymarket <span aria-hidden="true">→</span></a><button class="qbtn" type="button" id="qBought">I bought</button></div>
   </div>
   <div id="quickMount"></div>
-  <div class="qbar-acts" id="qActs"><a class="qbtn" id="qOpen" href="https://polymarket.com/crypto/5M" target="_blank" rel="noopener"><span class="ql">Open on </span>Polymarket <span aria-hidden="true">→</span></a><button class="qbtn" type="button" id="qBought">I bought</button></div>
 </div>
 
 <!-- The call: one glass card. WAIT glows faintly amber; a call lights the card green or red. -->
@@ -265,9 +265,9 @@
     <div class="sec-h"><h2>How it works and how it was tested</h2><span class="h-note">The rules behind each call, every test result, and what is still estimated.</span></div>
     <div class="rules-body" id="rulesBody">
       <div><h3>Quick view, analysis and your position (Dec 23)</h3><ul>
-        <li><b>Quick view</b> (Quick / Full at the top) shows only our 5-minute call, in plain words with the time left and the most to pay, plus the talking comment box. The BTC price, 15-minute odds, chart, buy/sell flow and walls are in Full. Its 5-minute card shows the same call as the big card, with the same alert. It is the default on a phone the first time; your choice is saved.</li>
+        <li><b>Quick view</b> (Quick / Full at the top) puts BTC, our 5-minute call, the 15-minute odds and a live comment box on one phone screen, with a small chart, the last 60 s of buying and selling and the liquidity walls just below. Its 5-minute card shows the same call as the big card, with the same alert. It is the default on a phone the first time; your choice is saved.</li>
         <li><b>Live comments</b> describe what just happened (a 1-minute candle lost its open, buyers took 65% or more of the last minute's traded dollars, BTC is near the price to beat). They never say buy or sell. Voice is off until you turn it on, and it goes quiet while a call alert plays.</li>
-        <li><b>"Unofficial lean" comments</b> copy an idea from the tool we compared with. We tested it, and its 15-minute "favourite" idea, on past trades, and both lost: leans −1.0% a bet on 5-minute markets (36,895 bets) and −1.1% on 15-minute (12,454); buying the 75¢+ favourite at 8:30, 9:30 or 10:30 −1.0% (11,962 bets). Aug 14–Dec 22 2026, bought at the real price 12 s later, 5% fee. Leans show in the comment box as information with those results, never as calls. The favourite note was dropped when Quick was simplified.</li>
+        <li><b>"Unofficial lean" comments</b> and the <b>15-minute "favourite" note</b> copy ideas from the tool we compared with. We tested both on past trades before showing them, and both lost: leans −1.0% a bet on 5-minute markets (36,895 bets) and −1.1% on 15-minute (12,454); buying the 75¢+ favourite at 8:30, 9:30 or 10:30 −1.0% (11,962 bets). Aug 14–Dec 22 2026, bought at the real price 12 s later, 5% fee. They are shown as information with those results, never as calls.</li>
         <li><b>Analysis</b> and the <b>chart readings</b> (EMA, RSI, flow, timeframe agreement, order blocks, patterns) are context. None was tested as a signal, except one: a "price, buyers, EMA and RSI all agree" check added nothing (−0.8% with it and without it). The forecast is not built from these readings, so they can disagree with it.</li>
         <li><b>My position</b>: tap I bought and type your side, average price and shares. The page values them at polymarket.com's live bids for your share count, minus the taker fee, and shows what you'd get if the window settles each way. Nothing is read from or sent to your account. It files the position by Polymarket's official result after the close.</li>
         <li><b>Fee setting</b> (gear icon): 5% for polymarket.com, or 11% for Polymarket US (0.11 × p × (1 − p) per share under $10K a month). It changes only what is shown: your position's P&amp;L and the max price at that fee. Calls, the saved records and the 200-call count always use polymarket.com's 5%. Polymarket US also has its own prices and its own price to beat ($0.81–$3.19 apart from polymarket.com's in four windows we checked), which this page does not read.</li>
@@ -375,7 +375,7 @@
     <div class="sheet-h"><h2>Settings</h2><button class="icoBtn" value="close" aria-label="Close">✕</button></div>
     <div class="set-grp"><div class="set-lbl">View</div>
       <div class="seg" role="group" id="setView"><button type="button" data-view="quick">Quick</button><button type="button" data-view="desk">Full</button></div>
-      <small>Quick shows only our 5-minute call (what to do, time left, most to pay) and the talking comment box. Full has every panel.</small></div>
+      <small>Quick puts the call, the 15-minute odds and the live comments on one phone screen, with a small chart, the buy/sell bar and the walls just below. Full has every panel.</small></div>
     <div class="set-grp"><div class="set-lbl">Fee used for your P&amp;L</div>
       <div class="seg" role="group" id="setFee"><button type="button" data-fee="0.05">5% polymarket.com</button><button type="button" data-fee="0.11">11% Polymarket US</button></div>
       <small>Changes only what is shown for your own position and the max price you'd pay with that fee. Calls, their max prices in the record and the paper count always use polymarket.com's 5% fee. Polymarket US charges 0.11 &times; p &times; (1 &minus; p) per share under $10K a month; its prices and price to beat can also differ from polymarket.com's.</small></div>
@@ -417,24 +417,24 @@
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261224003336"></script>
-<script src="js/engine.js?v=20261224003336"></script>
-<script src="js/data.js?v=20261224003336"></script>
-<script src="js/preopen.js?v=20261224003336"></script>
-<script src="js/inwin.js?v=20261224003336"></script>
-<script src="js/fade.js?v=20261224003336"></script>
-<script src="js/tz.js?v=20261224003336"></script>
-<script src="js/forecast.js?v=20261224003336"></script>
-<script src="js/rounds.js?v=20261224003336"></script>
-<script src="js/chart.js?v=20261224003336"></script>
-<script src="js/depth.js?v=20261224003336"></script>
-<script src="js/scanner.js?v=20261224003336"></script>
-<script src="js/quick.js?v=20261224003336"></script>
-<script src="js/analysis.js?v=20261224003336"></script>
-<script src="js/position.js?v=20261224003336"></script>
-<script src="js/poly.js?v=20261224003336"></script>
-<script src="js/scalp.js?v=20261224003336"></script>
-<script src="js/ui.js?v=20261224003336"></script>
-<script src="js/app.js?v=20261224003336"></script>
+<script src="js/indicators.js?v=20261224055553"></script>
+<script src="js/engine.js?v=20261224055553"></script>
+<script src="js/data.js?v=20261224055553"></script>
+<script src="js/preopen.js?v=20261224055553"></script>
+<script src="js/inwin.js?v=20261224055553"></script>
+<script src="js/fade.js?v=20261224055553"></script>
+<script src="js/tz.js?v=20261224055553"></script>
+<script src="js/forecast.js?v=20261224055553"></script>
+<script src="js/rounds.js?v=20261224055553"></script>
+<script src="js/chart.js?v=20261224055553"></script>
+<script src="js/depth.js?v=20261224055553"></script>
+<script src="js/scanner.js?v=20261224055553"></script>
+<script src="js/quick.js?v=20261224055553"></script>
+<script src="js/analysis.js?v=20261224055553"></script>
+<script src="js/position.js?v=20261224055553"></script>
+<script src="js/poly.js?v=20261224055553"></script>
+<script src="js/scalp.js?v=20261224055553"></script>
+<script src="js/ui.js?v=20261224055553"></script>
+<script src="js/app.js?v=20261224055553"></script>
 </body>
 </html>

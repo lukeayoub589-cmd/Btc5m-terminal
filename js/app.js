@@ -1407,7 +1407,7 @@
     now: () => feed.now(),
     btc: () => feed.isDemo() ? null : { binance: app.livePx ?? (app.data && app.data.price), chainlink: clShow(), t: app.pxAt || null },
     dist5: dist5, pre5,
-    basis: () => feed.isDemo() ? null : tbShow(),
+    basis: () => feed.isDemo() ? null : chShift(), // same gap as the call card (display only)
     call5, ptb5: () => feed.isDemo() ? null : currentPtb(), odds5, today5, rounds5, avgLock5, forecast: fcQuick,
     m15: () => window.ROUNDS ? ROUNDS.m15 : null, rounds15: () => window.ROUNDS ? ROUNDS.results('15m') : null, walls, flow,
   };
@@ -1436,7 +1436,7 @@
   app.view = ((lsJ(VIEW_KEY) || {}).v) || (phoneSized() ? 'quick' : 'desk');
   function placePos() {
     const form = $('posForm'), card = $('posCard');
-    if (app.view === 'quick') { $('qActs').after(form); form.after(card); }
+    if (app.view === 'quick') { $('qBar').after(form); $('quickMount').after(card); }
     else { document.querySelector('.call-wrap').after(form); form.after(card); }
   }
   function setView(v, save) {
@@ -1462,8 +1462,6 @@
     if (app.view !== 'quick') return;
     const pre = $('mPre'), on = !pre.hidden && $('mPreTxt').textContent.trim();
     $('qPre').dataset.state = on ? pre.dataset.state || 'none' : 'none';
-    // Simple Quick view: the strip shows only when there is a before-open call (not the check's status text).
-    $('qBar').hidden = !(on && (pre.dataset.state === 'up' || pre.dataset.state === 'down'));
     $('qPreWord').textContent = on && !$('mPreWord').hidden ? $('mPreWord').textContent : '';
     $('qPreTxt').textContent = on ? $('mPreTxt').textContent : 'Before-open call: none for the next window yet.';
     $('qOpen').href = $('actBtn').href;
