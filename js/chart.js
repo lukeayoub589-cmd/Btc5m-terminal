@@ -8,7 +8,7 @@
  *     targets()  [{p, label, kind, explain}]  kind 'ptb5' | 'ptb15' | other
  *     forecast() {lo80, lo50, mid, hi50, hi80, tEnd} on the Binance scale
  *     calls()    [{t, dir: 1|-1, label}]       chips() [{text, explain}]
- *   ch.setTf('30s'|'1m'|'3m'|'5m'|'15m'|'1h'); ch.redraw(); ch.destroy();
+ *   ch.setTf('15s'|'30s'|'1m'|'3m'|'5m'|'15m'|'1h'); ch.redraw(); ch.destroy();
  *   ch.flow -> {buyUsd, sellUsd, t}: last 60 s of Binance trades by dollar value (null values until loaded).
  *
  * Candles: Binance REST klines (data-api.binance.vision, api.binance.com as fallback). 30s candles are built from
@@ -22,6 +22,7 @@
   const KEY = 'btc5m.chart.v1', PEN_KEY = 'btc5m.chartpen.v1';
   const HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
   const TF = {
+    '15s': { iv: 15e3, api: '1s' },
     '30s': { iv: 30e3, api: '1s' },
     '1m': { iv: 60e3, api: '1m' },
     '3m': { iv: 180e3, api: '3m' },
@@ -31,10 +32,11 @@
   };
   const TF_LIST = Object.keys(TF);
   const ZOOMS = [12, 16, 20, 24, 30, 36, 44, 52, 60, 72, 90, 110, 140, 180];
-  const HIST = 500;        // bars in the first load (all timeframes but 30s)
+  const HIST = 500;        // bars in the first load (all timeframes but 15s and 30s)
   const MAX_BARS = 2000;   // most bars kept per timeframe
-  const RAW_REQ = 3;       // 1 s requests (1000 each) for the first 30s load: 100 bars
-  const RAW_CAP = 12000;   // most 1 s klines kept: 400 bars of 30s
+  const RAW_REQ = 3;       // 1 s requests (1000 each) for the first 15s/30s load: 200/100 bars
+  const RAW_CAP = 12000;   // most 1 s klines kept: 800 bars of 15s, 400 of 30s
+  const isRaw = tf => TF[tf].api === '1s'; // 15s and 30s candles are built from 1 s klines
   const POLL_MS = 2000;
   const FRAME_MS = 250;    // live redraws at most ~4 a second
   const WARM = 300;        // bars of indicator warm-up before the first visible bar
@@ -45,6 +47,7 @@
     callUp: '#34d399', callDown: '#fb7185',   // our calls
     ink: '#f4f5f8', mute: '#a9afbd', dim: '#7d8496', accent: '#a5b4fc', violet: '#c4b5fd',
   };
+  const MAPC = { long: '125,211,252', short: '240,171,252', longBg: '#38bdf8', longTx: '#04121c', shortBg: '#d946ef', shortTx: '#fdf4ff' }; // never call colours
   const TAG = {
     live: { bg: 'rgba(244,245,248,.96)', bd: 'rgba(244,245,248,.96)', lab: 'rgba(11,13,19,.62)', tx: '#0b0d13', ln: 'rgba(244,245,248,.3)' },
     ptb5: { bg: 'rgba(11,13,19,.94)', bd: 'rgba(244,245,248,.6)', lab: 'rgba(244,245,248,.72)', tx: '#f4f5f8', ln: 'rgba(244,245,248,.85)' },
@@ -86,6 +89,13 @@
     macd: ['MACD 12/26/9', 'The gap between a 12- and a 26-candle average (line), its own 9-candle average (signal) and their difference (bars). It shows whether momentum is building or fading.'],
     win: ['5-minute window', 'Time left in the current Polymarket 5-minute window. The thin bar fills as the window runs out.'],
     vol: ['Volume', 'How much BTC traded in each candle on Binance. Taller bars mean busier candles.'],
+    mapLong: ['LONG label (our copy, untested)', 'This candle closed above the last swing high (a high with 2 lower highs on each side, the swing size his settings show). It copies how the labels on Bucko\u2019s chart look: the rule matched all 10 labels seen in your recordings but also drew 4 he didn\u2019t, and it was worked out on those same 10, so it is a guess at his rule. He hides C grades and his 11 checks are not public, so there is no grade here and some of these may be ones he hides. His labels can appear and change while a candle forms; ours appear only when it closes and never change. Not tested for profit, not a call, no alert.'],
+    mapShort: ['SHORT label (our copy, untested)', 'This candle closed below the last swing low (a low with 2 higher lows on each side, the swing size his settings show). It copies how the labels on Bucko\u2019s chart look: the rule matched all 10 labels seen in your recordings but also drew 4 extra LONGs, and it was worked out on those same 10, so it is a guess at his rule. He hides C grades and his 11 checks are not public, so there is no grade here. His labels can appear and change while a candle forms; ours appear only when it closes and never change. Not tested for profit, not a call, no alert.'],
+    mapSup: ['Supply zone', 'A swing high (highest of 3 candles each side) that price then fell away from by at least one average candle range (ATR 14), the sizes his settings show. The box runs from the top of that candle\u2019s body to its high (our guess). Going up into it: if buyers are stronger price closes above it and the box goes; if not, price often turns down. Untested.'],
+    mapDem: ['Demand zone', 'A swing low (lowest of 3 candles each side) that price then rose away from by at least one average candle range (ATR 14), the sizes his settings show. The box runs from that candle\u2019s low to the bottom of its body (our guess). Going down into it: if sellers are stronger price closes below it and the box goes; if not, price often bounces. Untested.'],
+    mapGap: ['Price gap', 'Three candles where the 1st and 3rd don\u2019t overlap, by at least 0.12 of an average candle range (his setting): price moved so fast it left a gap. Price often comes back into gaps, but not always. Untested.'],
+    mapRej: ['Rejection (REJ)', 'A candle whose wick was at least 55% of its whole range, on at least 1.5\u00d7 its usual volume (his settings): a lot traded there and price was pushed back. The box is that wick. It goes when a candle closes through it (our guess). Untested.'],
+    mapBadge: ['VOL and READY / CHOP (our copy, untested)', 'VOL is the last closed candle\u2019s volume divided by the average of the 20 before it. CHOP when candle sizes (ATR 14) are in the lowest 20% of the last 100 candles, the setting his panel shows (we guess he measures ATR). EXPANDING when the last candle\u2019s range is at least 1.5\u00d7 the 20-candle average (his setting). Otherwise READY. His badge updates while a candle forms; ours at each close. Not tested for profit. The Signal map copies the look of Bucko\u2019s chart indicator; it is not his code and never changes our call.'],
   };
   const PAT_LABEL = { doji: 'Doji', bullEng: 'Bull engulfing', bearEng: 'Bear engulfing', inside: 'Tight candle', hammer: 'Hammer', breakout: 'Breakout', breakdown: 'Breakdown', failedBo: 'Failed breakout', failedBd: 'Failed breakdown', emaUp: 'EMA cross ↑', emaDn: 'EMA cross ↓', volx: 'Volume' };
   const PAT_BELOW = { bullEng: 1, hammer: 1, failedBd: 1, emaUp: 1, breakdown: 1 };
@@ -190,6 +200,92 @@
     return out;
   }
 
+  /* Signal map: our own copy of how the Bucko AI chart indicator looks (LONG/SHORT labels, supply/demand boxes,
+   * price gaps, rejection boxes, a VOL + READY/CHOP/EXPANDING badge). Not his code. Sources:
+   * bucko-study/notes.md (Luke's recordings) and bucko-study/lessons.md (his videos, settings panel v5.2, Nov 9 2026).
+   * - Labels: a closed candle closes past the last swing high (LONG) or swing low (SHORT); swing = highest/lowest of
+   *   2 candles each side (his panel: Swing Left/Right Bars 2/2). This matched all 10 labels seen in Luke's 15s
+   *   recordings (Dec 24 2026) but also drew 4 extra LONGs, and it was worked out on those same 10. His panel's
+   *   "min 4 bars between signals" and "anti-whipsaw 5 bars", read our way, removed only 1 extra and lost 1 real
+   *   label (9 of 10), so they are not used. He hides C grades; his 11 checks are not public, so there is no grade.
+   *   His labels appear and change while a candle forms; ours appear only at the close and never change.
+   * - Numbers from his panel: zone pivot strength 3, supply/demand departure 1 ATR(14), FVG min 0.12 ATR,
+   *   rejection wick 0.55 of the range with volume 1.5x its 20-candle average, chop = volatility in the lowest 20%
+   *   of the last 100 candles, range expansion 1.5x the 20-candle average range.
+   * - Our guesses: box edges (body to wick, 0.2-1 ATR thick), "volatility" = ATR(14), a box goes when a candle closes
+   *   through it, how many boxes are drawn.
+   * Nothing here is tested for profit. Display only: no calls, no alerts, no records, never feeds the call.
+   * c = closed candles {t,o,h,l,c,v}; a = ATR(14) array aligned with c.
+   */
+  const MAP = { L: 2, R: 2, zK: 3, dep: 1, zMin: 0.2, zMax: 1, volN: 20, rejWick: 0.55, rejVol: 1.5, chopN: 100, chopPct: 20, expN: 20, exp: 1.5 };
+  function signalMap(c, a) {
+    const n = c.length, out = { labels: [], sup: [], dem: [], rejUp: [], rejDn: [], vol: NaN, atrPct: NaN, rangeX: NaN, state: null };
+    if (n < MAP.zK * 2 + 2) return out;
+    const AT = i => (Number.isFinite(a[i]) && a[i] > 0 ? a[i] : Math.max(1e-9, c[i].h - c[i].l));
+    const vm = i => {
+      if (i < MAP.volN) return NaN;
+      let s = 0;
+      for (let k = i - MAP.volN; k < i; k++) s += c[k].v || 0;
+      return s > 0 ? (c[i].v || 0) / (s / MAP.volN) : NaN;
+    };
+    let ph = null, pl = null, sup = [], dem = [], rU = [], rD = [];
+    for (let i = MAP.L + MAP.R; i < n; i++) {
+      const cl = c[i].c;
+      // a close through a box removes it
+      sup = sup.filter(z => cl <= z.hi); dem = dem.filter(z => cl >= z.lo);
+      rD = rD.filter(z => cl <= z.hi); rU = rU.filter(z => cl >= z.lo);
+      // labels: swing 2/2 break at the close
+      const j = i - MAP.R;
+      let mh = -Infinity, ml = Infinity;
+      for (let q = j - MAP.L; q <= j + MAP.R; q++) { if (c[q].h > mh) mh = c[q].h; if (c[q].l < ml) ml = c[q].l; }
+      if (c[j].h === mh) ph = c[j].h;
+      if (c[j].l === ml) pl = c[j].l;
+      if (ph != null && cl > ph) { out.labels.push({ t: c[i].t, side: 1, lvl: ph, p: cl }); ph = null; }
+      if (pl != null && cl < pl) { out.labels.push({ t: c[i].t, side: -1, lvl: pl, p: cl }); pl = null; }
+      // supply / demand: swing of 3 each side that price left by at least 1 ATR
+      const z = i - MAP.zK;
+      if (z >= MAP.zK) {
+        let zh = -Infinity, zl = Infinity, after = { h: -Infinity, l: Infinity };
+        for (let q = z - MAP.zK; q <= z + MAP.zK; q++) { if (c[q].h > zh) zh = c[q].h; if (c[q].l < zl) zl = c[q].l; }
+        for (let q = z + 1; q <= i; q++) { if (c[q].h > after.h) after.h = c[q].h; if (c[q].l < after.l) after.l = c[q].l; }
+        const A = AT(z);
+        if (c[z].h === zh && zh - after.l >= MAP.dep * A) {
+          const lo = Math.max(Math.min(Math.max(c[z].o, c[z].c), zh - MAP.zMin * A), zh - MAP.zMax * A);
+          if (cl <= zh) sup.push({ t: c[z].t, hi: zh, lo });
+        }
+        if (c[z].l === zl && after.h - zl >= MAP.dep * A) {
+          const hi = Math.min(Math.max(Math.min(c[z].o, c[z].c), zl + MAP.zMin * A), zl + MAP.zMax * A);
+          if (cl >= zl) dem.push({ t: c[z].t, hi, lo: zl });
+        }
+      }
+      // rejection: long wick (55%+ of the range) on 1.5x volume; the box is the wick
+      const rg = c[i].h - c[i].l, v = vm(i);
+      if (rg > 0 && Number.isFinite(v) && v >= MAP.rejVol) {
+        const up = c[i].h - Math.max(c[i].o, c[i].c), dn = Math.min(c[i].o, c[i].c) - c[i].l;
+        if (up / rg >= MAP.rejWick) rD.push({ t: c[i].t, hi: c[i].h, lo: Math.max(c[i].o, c[i].c), vol: v });
+        if (dn / rg >= MAP.rejWick) rU.push({ t: c[i].t, hi: Math.min(c[i].o, c[i].c), lo: c[i].l, vol: v });
+      }
+    }
+    out.sup = sup.sort((x, y) => x.hi - y.hi);  // nearest above first
+    out.dem = dem.sort((x, y) => y.lo - x.lo);  // nearest below first
+    out.rejDn = rD.sort((x, y) => x.lo - y.lo);
+    out.rejUp = rU.sort((x, y) => y.hi - x.hi);
+    const L1 = n - 1;
+    out.vol = vm(L1);
+    if (L1 >= MAP.chopN) {
+      const cur = AT(L1); let le = 0;
+      for (let k = L1 - MAP.chopN + 1; k <= L1; k++) if (AT(k) <= cur) le++;
+      out.atrPct = 100 * le / MAP.chopN;
+    }
+    if (L1 >= MAP.expN) {
+      let s = 0;
+      for (let k = L1 - MAP.expN; k < L1; k++) s += c[k].h - c[k].l;
+      out.rangeX = s > 0 ? (c[L1].h - c[L1].l) / (s / MAP.expN) : NaN;
+    }
+    if (Number.isFinite(out.atrPct)) out.state = out.atrPct <= MAP.chopPct ? 'CHOP' : (out.rangeX >= MAP.exp ? 'EXPANDING' : 'READY');
+    return out;
+  }
+
   // ---------------------------------------------------------------- indicator maths (series)
   function emaS(src, n, from) {
     const out = new Float64Array(src.length).fill(NaN);
@@ -280,7 +376,7 @@
     const saved = lsGet(KEY) || {};
     const st = {
       tf: TF[saved.tf] ? saved.tf : '1m',
-      tog: Object.assign({ targets: true, ind: false, ob: false, lvl: true, pat: false, vol: true }, saved.tog && typeof saved.tog === 'object' ? saved.tog : {}),
+      tog: Object.assign({ targets: true, map: true, ind: false, ob: false, lvl: true, pat: false, vol: true }, saved.tog && typeof saved.tog === 'object' ? saved.tog : {}),
       bars: fin(saved.bars) ? clamp(saved.bars, ZOOMS[0], ZOOMS[ZOOMS.length - 1]) : null, // null = Fit
       tools: saved.tools === true, // switches folded away under "Chart tools" unless opened
       offset: 0,      // bars scrolled back from live (float)
@@ -307,6 +403,7 @@
       </div>
       <div class="ch-tools" role="toolbar" aria-label="Chart tools" hidden>
         <button type="button" class="ch-t" data-tog="targets" aria-pressed="false">Targets</button>
+        <button type="button" class="ch-t" data-tog="map" aria-pressed="false">Signal map</button>
         <button type="button" class="ch-t" data-tog="ind" aria-pressed="false">Indicators</button>
         <button type="button" class="ch-t" data-tog="ob" aria-pressed="false">Order blocks</button>
         <button type="button" class="ch-t" data-tog="lvl" aria-pressed="false">Levels</button>
@@ -355,12 +452,12 @@
       const d = data[tf] || (data[tf] = { c: [], older: 'idle' });
       d.loading = true;
       try {
-        if (tf === '30s') {
+        if (isRaw(tf)) {
           const start0 = Math.floor(nowMs() / 30e3) * 30e3 - (RAW_REQ * 1000 - 30) * 1000;
           const parts = await Promise.all(Array.from({ length: RAW_REQ }, (_, j) => klines('1s', `&startTime=${start0 + j * 1e6}&limit=1000`, ac.signal)));
           if (tok !== loadTok || destroyed) return;
           raw = joinSorted(parts);
-          d.c = agg(raw, 30e3);
+          d.c = agg(raw, TF[tf].iv);
         } else {
           const ks = await klines(TF[tf].api, `&limit=${HIST}`, ac.signal);
           if (tok !== loadTok || destroyed) return;
@@ -382,7 +479,7 @@
       busy = true;
       try {
         const jobs = [klines('1s', '&limit=65', ac.signal)];
-        const wantTf = d && d.c.length && !d.loading && tf !== '30s';
+        const wantTf = d && d.c.length && !d.loading && !isRaw(tf);
         if (wantTf) jobs.push(klines(TF[tf].api, '&limit=3', ac.signal));
         const res = await Promise.allSettled(jobs);
         if (destroyed) return;
@@ -393,12 +490,12 @@
           for (const k of k1) if (k.t > end - 60e3) { b += k.tbq; s += k.qv - k.tbq; }
           api.flow = { buyUsd: b, sellUsd: Math.max(0, s), t: nowMs() };
           lastOk = Date.now(); status = 'ok';
-          if (tf === '30s' && st.tf === '30s' && d && d.c.length && !d.loading) {
-            if (!raw.length || k1[0].t > raw[raw.length - 1].t + 1000) loadFull('30s');
+          if (isRaw(tf) && st.tf === tf && d && d.c.length && !d.loading) {
+            if (!raw.length || k1[0].t > raw[raw.length - 1].t + 1000) loadFull(tf);
             else {
               mergeInto(raw, k1, RAW_CAP);
               while (raw.length && raw[0].t % 30e3 !== 0) raw.shift();
-              d.c = agg(raw, 30e3);
+              d.c = agg(raw, TF[tf].iv);
             }
           }
         }
@@ -420,11 +517,11 @@
     function loadOlder() {
       const tf = st.tf, d = data[tf];
       if (!d || d.loading || d.older !== 'idle' || !d.c.length) return;
-      if (tf === '30s' ? raw.length >= RAW_CAP : d.c.length >= MAX_BARS) { d.older = 'done'; return; }
+      if (isRaw(tf) ? raw.length >= RAW_CAP : d.c.length >= MAX_BARS) { d.older = 'done'; return; }
       d.older = 'busy';
       (async () => {
         try {
-          if (tf === '30s') {
+          if (isRaw(tf)) {
             const first = raw[0].t, start0 = first - RAW_REQ * 1e6;
             const parts = await Promise.all(Array.from({ length: RAW_REQ }, (_, j) => klines('1s', `&startTime=${start0 + j * 1e6}&endTime=${Math.min(start0 + (j + 1) * 1e6, first) - 1}&limit=1000`, ac.signal)));
             if (destroyed || !raw.length || raw[0].t !== first) { d.older = 'idle'; return; }
@@ -432,7 +529,7 @@
             if (!older.length) { d.older = 'done'; return; }
             raw = older.concat(raw);
             while (raw.length && raw[0].t % 30e3 !== 0) raw.shift();
-            d.c = agg(raw, 30e3);
+            d.c = agg(raw, TF[tf].iv);
           } else {
             const first = d.c[0].t;
             const ks = (await klines(TF[tf].api, `&endTime=${first - 1}&limit=${HIST}`, ac.signal)).filter(k => k.t < first);
@@ -469,7 +566,7 @@
       if (key === cacheKey && cache) return cache;
       const closed = cs.slice(0, closedN);
       const I = root.IND;
-      const out = { ob: { bull: [], bear: [] }, highs: [], lows: [], pats: [], swings: [] };
+      const out = { ob: { bull: [], bear: [] }, highs: [], lows: [], pats: [], swings: [], map: null, gaps: { bull: [], bear: [] } };
       if (I && closed.length > 20) {
         try {
           const a = I.atr(closed);
@@ -479,6 +576,8 @@
           const off = Math.max(0, closed.length - 200);
           out.swings = pv.highs.map(x => ({ t: closed[off + x.i].t, p: x.p, hi: true })).concat(pv.lows.map(x => ({ t: closed[off + x.i].t, p: x.p, hi: false })));
           out.pats = patterns(closed, a);
+          out.map = signalMap(closed, a);
+          out.gaps = I.fvgs(closed, a, 120, 0.12);
         } catch (e) { /* leave empty */ }
       }
       cacheKey = key; cache = out;
@@ -547,7 +646,7 @@
       if (liveBtn.hidden !== isLive) liveBtn.hidden = isLive;
       const win = call(opts.window);
       const winOk = win && fin(win.start) && fin(win.end) && win.end > win.start;
-      const short = tf === '30s' || tf === '1m';
+      const short = isRaw(tf) || tf === '1m';
       { const sh = call(opts.shift); SHIFT = fin(sh) ? sh : 0; }
       const fcRaw = call(opts.forecast);
       const fc = fcRaw && ['lo80', 'lo50', 'mid', 'hi50', 'hi80'].every(k => fin(fcRaw[k])) && fcRaw.lo80 <= fcRaw.hi80 ? fcRaw : null;
@@ -587,6 +686,7 @@
         for (const z of A.ob.bull || []) zones.push({ lo: z.lo, hi: z.hi, t: z.t, side: 1 });
         for (const z of A.ob.bear || []) zones.push({ lo: z.lo, hi: z.hi, t: z.t, side: -1 });
       }
+      const SM = st.tog.map && A.map ? A.map : null;
       const IN = ind ? indicators(cs, Math.max(0, iMin - WARM)) : null;
       const iv0 = IN ? IN.from : 0;
 
@@ -603,7 +703,21 @@
           cx += w + 5;
         }
       }
-      const head = chipBoxes.length ? chipBoxes[chipBoxes.length - 1].y + chipH + 6 : 10;
+      let head = chipBoxes.length ? chipBoxes[chipBoxes.length - 1].y + chipH + 6 : 10;
+      // Signal map badge (top right): VOL multiple + READY/CHOP, with an "untested" caption under it
+      let badge = null;
+      if (SM && SM.state) {
+        const t1 = 'VOL ' + (fin(SM.vol) ? SM.vol.toFixed(1) : '—') + '\u00d7', t2 = SM.state;
+        g.font = `600 ${narrow ? 10 : 10.5}px ${FONT}`;
+        const w1 = g.measureText(t1).width + 14, w2 = g.measureText(t2).width + 14, bwid = w1 + 4 + w2;
+        let by = pTop + 5;
+        const lastRow = chipBoxes.filter(b => b.y === (chipBoxes.length ? chipBoxes[chipBoxes.length - 1].y : -1));
+        const rowEnd = lastRow.length ? Math.max(...lastRow.map(b => b.x + b.w)) : plotL;
+        if (lastRow.length && rowEnd + 8 > plotR - 6 - bwid) by = lastRow[0].y + chipH + 4;
+        else if (lastRow.length) by = lastRow[0].y;
+        badge = { x: plotR - 6 - bwid, y: by, w1, w2, t1, t2, w: bwid };
+        head = Math.max(head, by + chipH + 15);
+      }
 
       // ---- price scale
       let hi = -Infinity, lo = Infinity, vMax = 0;
@@ -637,7 +751,7 @@
 
       // ---- time axis step (also used for faint vertical lines)
       const tz = new Date(lastC.t).getTimezoneOffset() * 60000;
-      const STEPS = [30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 10800e3, 21600e3, 43200e3, 86400e3, 172800e3, 604800e3];
+      const STEPS = [15e3, 30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 10800e3, 21600e3, 43200e3, 86400e3, 172800e3, 604800e3];
       const minGap = narrow ? 62 : 76;
       let tStep = STEPS[STEPS.length - 1];
       for (const s of STEPS) if (s >= iv && (s / iv) * bw >= minGap) { tStep = s; break; }
@@ -698,6 +812,37 @@
         const text = `${T[1]} Formed by the candle at ${tf === '1h' ? md(z.t) + ' ' : ''}${hm(z.t)}.`;
         addHit(x0, y1, plotR - x0, Math.max(6, y2 - y1), 1, title, text);
         zoneLabels.push({ x0, y1, y2, bull, title, text, short: narrow ? (bull ? 'Bullish OB' : 'Bearish OB') : T[0] });
+      }
+
+      // ---- signal map: supply / demand boxes and price gaps (our rules, untested)
+      if (SM) {
+        const box = (z, kind) => {
+          const x0 = Math.max(plotL, xT(z.t));
+          if (x0 >= plotR - 4) return;
+          const y1 = Math.max(yP(z.hi), pTop + head - 4), y2 = Math.min(yP(z.lo), pBot);
+          if (y2 <= y1) return; // outside the visible price range (kept off the chip row)
+          const longSide = kind === 'dem' || kind === 'gapUp' || kind === 'rejUp';
+          const rgb = longSide ? MAPC.long : MAPC.short, gap = kind === 'gapUp' || kind === 'gapDn', rej = kind === 'rejUp' || kind === 'rejDn';
+          g.fillStyle = `rgba(${rgb},${gap ? .06 : .1})`;
+          g.fillRect(x0, y1, plotR - x0, Math.max(1, y2 - y1));
+          g.strokeStyle = `rgba(${rgb},${gap ? .35 : .5})`; g.lineWidth = 1;
+          if (gap) g.setLineDash([3, 3]); else if (rej) g.setLineDash([1, 2]);
+          g.beginPath(); g.moveTo(x0, Math.round(y1) + 0.5); g.lineTo(plotR, Math.round(y1) + 0.5);
+          g.moveTo(x0, Math.round(y2) + 0.5); g.lineTo(plotR, Math.round(y2) + 0.5); g.stroke(); g.setLineDash([]);
+          const T = TXT[gap ? 'mapGap' : rej ? 'mapRej' : kind === 'dem' ? 'mapDem' : 'mapSup'];
+          const nm = gap ? (longSide ? 'Gap up' : 'Gap down') : rej ? 'REJ' : (kind === 'dem' ? 'Demand' : 'Supply');
+          const title = `${gap ? nm : T[0]} ${fmtP(z.lo)}\u2013${fmtP(z.hi)}`;
+          const text = `${T[1]} ${gap ? 'Middle candle' : rej ? 'Candle' : 'Swing candle'} at ${tf === '1h' ? md(z.t) + ' ' : ''}${isRaw(tf) ? hms(z.t) : hm(z.t)}${rej && fin(z.vol) ? `, volume ${z.vol.toFixed(1)}\u00d7 average` : ''}.`;
+          addHit(x0, y1, plotR - x0, Math.max(6, y2 - y1), 1, title, text);
+          zoneLabels.push({ x0, y1, y2, bull: longSide, title, text, short: nm, col: `rgb(${rgb})` });
+        };
+        const nZ = narrow ? 2 : 4, nG = narrow ? 1 : 2, nR = narrow ? 1 : 2; // his panel: 4 zones per type; fewer on a phone
+        for (const z of SM.sup.slice(0, nZ)) box(z, 'sup');
+        for (const z of SM.dem.slice(0, nZ)) box(z, 'dem');
+        for (const z of (A.gaps.bull || []).filter(z => z.lo < livePx).sort((a, b) => b.hi - a.hi).slice(0, nG)) box(z, 'gapUp');
+        for (const z of (A.gaps.bear || []).filter(z => z.hi > livePx).sort((a, b) => a.lo - b.lo).slice(0, nG)) box(z, 'gapDn');
+        for (const z of SM.rejUp.slice(0, nR)) box(z, 'rejUp');
+        for (const z of SM.rejDn.slice(0, nR)) box(z, 'rejDn');
       }
 
       // ---- volume
@@ -823,7 +968,7 @@
         if (overlaps(r)) continue;
         placed.push(r);
         rr(g, r.x, r.y, r.w, r.h, 4); g.fillStyle = 'rgba(14,15,24,.82)'; g.fill();
-        g.fillStyle = z.bull ? '#c7d2fe' : '#e9d5ff'; g.fillText(txt, r.x + 5, r.y + 10.5);
+        g.fillStyle = z.col || (z.bull ? '#c7d2fe' : '#e9d5ff'); g.fillText(txt, r.x + 5, r.y + 10.5);
         addHit(r.x, r.y, r.w, r.h, 3, z.title, z.text);
       }
 
@@ -849,7 +994,7 @@
           rr(g, r.x, r.y, r.w, r.h, 4); g.fillStyle = 'rgba(14,15,24,.86)'; g.fill();
           g.strokeStyle = 'rgba(255,255,255,.2)'; g.stroke();
           g.fillStyle = '#dfe2ea'; g.fillText(txt, r.x + 5, r.y + 10.5);
-          addHit(r.x, r.y, r.w, r.h, 3, TXT[p.k][0], `${TXT[p.k][1]} Candle at ${tf === '1h' ? md(c.t) + ' ' : ''}${tf === '30s' ? hms(c.t) : hm(c.t)}.`);
+          addHit(r.x, r.y, r.w, r.h, 3, TXT[p.k][0], `${TXT[p.k][1]} Candle at ${tf === '1h' ? md(c.t) + ' ' : ''}${isRaw(tf) ? hms(c.t) : hm(c.t)}.`);
         }
       }
 
@@ -879,6 +1024,46 @@
         addHit(r.x, Math.min(r.y, tip), r.w, h + 8, 3, `Our call: ${txt}`, `This page made this call at ${hms(k.t)}. The page only sends alerts; it never places trades.`);
       }
 
+      // ---- signal map labels (our copy of the look; untested; never a call)
+      if (SM && SM.labels.length) {
+        const vis = SM.labels.filter(l => { const i = idxOf(cs, l.t); return i >= iMin && i <= iMax && cs[i].t === l.t && xC(i) > plotL + 4 && xC(i) < plotR - 4; });
+        g.font = `700 9.5px ${FONT}`;
+        for (const l of vis.slice(-(narrow ? 6 : 10)).reverse()) {
+          const i = idxOf(cs, l.t), c = cs[i], X = xC(i), up = l.side > 0;
+          const txt = up ? 'LONG' : 'SHORT', w = g.measureText(txt).width + 18, h = 15;
+          const tip = up ? yP(c.l) + 3 : yP(c.h) - 3;
+          let r = null;
+          for (let tr = 0; tr < 3; tr++) {
+            const yy = up ? tip + 6 + tr * (h + 3) : tip - 6 - h - tr * (h + 3);
+            const cand = { x: clamp(X - w / 2, plotL + 2, plotR - w - 2), y: yy, w, h };
+            if (cand.y < pTop + head || cand.y + h > pBot) break;
+            if (!overlaps(cand)) { r = cand; break; }
+          }
+          if (!r) continue;
+          placed.push(r);
+          g.globalAlpha = 0.95;
+          const bg = up ? MAPC.longBg : MAPC.shortBg;
+          const edge = up ? r.y : r.y + h, xp = clamp(X, r.x + 4, r.x + r.w - 4);
+          g.strokeStyle = bg; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(Math.round(X) + 0.5, tip); g.lineTo(Math.round(X) + 0.5, edge + (up ? -4 : 4)); g.stroke();
+          g.fillStyle = bg; g.beginPath();
+          if (up) { g.moveTo(xp, edge - 5); g.lineTo(xp - 4, edge + 1); g.lineTo(xp + 4, edge + 1); }
+          else { g.moveTo(xp, edge + 5); g.lineTo(xp - 4, edge - 1); g.lineTo(xp + 4, edge - 1); }
+          g.closePath(); g.fill();
+          rr(g, r.x, r.y, r.w, r.h, 3); g.fill();
+          g.fillStyle = up ? MAPC.longTx : MAPC.shortTx;
+          const ax = r.x + 6, ay = r.y + h / 2;
+          g.beginPath();
+          if (up) { g.moveTo(ax, ay - 3); g.lineTo(ax - 3, ay + 2.5); g.lineTo(ax + 3, ay + 2.5); }
+          else { g.moveTo(ax, ay + 3); g.lineTo(ax - 3, ay - 2.5); g.lineTo(ax + 3, ay - 2.5); }
+          g.closePath(); g.fill();
+          g.fillText(txt, r.x + 12, r.y + 10.8);
+          g.globalAlpha = 1;
+          const T = TXT[up ? 'mapLong' : 'mapShort'];
+          addHit(r.x, Math.min(r.y, tip), r.w, h + 8, 3, T[0], `${T[1]} Candle at ${tf === '1h' ? md(c.t) + ' ' : ''}${isRaw(tf) ? hms(c.t) : hm(c.t)}: close ${fmtP(l.p)}, swing ${fmtP(l.lvl)}.`);
+        }
+      }
+
       // ---- pen strokes
       if (strokes.length || curStroke) {
         g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = 'rgba(199,210,254,.95)';
@@ -902,6 +1087,24 @@
           g.fillStyle = cc || '#d9dce5'; g.fillText(b.txt, b.x + 14, b.y + chipH / 2 + 3.8);
           addHit(b.x, b.y, b.w, chipH, 3, String(b.c.text), String(b.c.explain || ''));
         }
+      }
+
+      // ---- signal map badge
+      if (badge && !st.cross) {
+        g.font = `600 ${narrow ? 10 : 10.5}px ${FONT}`;
+        const b = badge;
+        rr(g, b.x, b.y, b.w1, chipH, 5); g.fillStyle = 'rgba(13,15,23,.86)'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = '#d9dce5'; g.fillText(b.t1, b.x + 7, b.y + chipH / 2 + 3.8);
+        const x2 = b.x + b.w1 + 4, chop = b.t2 === 'CHOP', exp = b.t2 === 'EXPANDING';
+        rr(g, x2, b.y, b.w2, chipH, 5); g.fillStyle = chop ? 'rgba(40,42,52,.9)' : exp ? 'rgba(67,56,202,.55)' : 'rgba(30,41,82,.92)'; g.fill();
+        g.strokeStyle = chop ? 'rgba(169,175,189,.45)' : exp ? 'rgba(199,210,254,.9)' : 'rgba(165,180,252,.7)'; g.stroke();
+        g.fillStyle = chop ? '#a9afbd' : '#e0e7ff'; g.fillText(b.t2, x2 + 7, b.y + chipH / 2 + 3.8);
+        g.font = `500 9px ${FONT}`; g.fillStyle = 'rgba(169,175,189,.7)'; g.textAlign = 'right';
+        g.fillText('Signal map \u00b7 untested', b.x + b.w, b.y + chipH + 10);
+        g.textAlign = 'left';
+        const T = TXT.mapBadge;
+        addHit(b.x, b.y, b.w, chipH + 12, 3, T[0], `${T[1]} Now: candle size in the lowest ${fin(SM.atrPct) ? Math.round(SM.atrPct) : '—'}% of the last 100, last candle ${fin(SM.rangeX) ? SM.rangeX.toFixed(1) : '—'}\u00d7 the usual range, VOL ${fin(SM.vol) ? SM.vol.toFixed(2) : '—'}\u00d7.`);
       }
 
       // ---- feed state
@@ -1034,7 +1237,7 @@
           rr(g, tx + 0.5, cyy - 9, tw - 1, 18, 6); g.fillStyle = 'rgba(99,102,241,.95)'; g.fill();
           g.font = `600 10.5px ${FONT}`; g.fillStyle = '#fff'; g.fillText(fitText(g, fmtP(p), tw - 10), tx + 6, cyy + 4);
         }
-        const tl = tf === '30s' ? hms(c.t) : tf === '1h' ? md(c.t) + ' ' + hm(c.t) : hm(c.t);
+        const tl = isRaw(tf) ? hms(c.t) : tf === '1h' ? md(c.t) + ' ' + hm(c.t) : hm(c.t);
         g.font = `600 10px ${FONT}`;
         const tlw = g.measureText(tl).width + 12;
         rr(g, clamp(X - tlw / 2, 1, plotR - tlw), H - axisH + 1, tlw, axisH - 2, 5); g.fillStyle = 'rgba(99,102,241,.95)'; g.fill();
@@ -1418,5 +1621,5 @@
     return api;
   }
 
-  root.CHART = { create, version: 'chart-1' };
+  root.CHART = { create, version: 'chart-1', signalMap };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<meta name="build" content="20261224055553">
-<link rel="stylesheet" href="css/styles.css?v=20261224055553">
-<link rel="stylesheet" href="css/chart.css?v=20261224055553">
-<link rel="stylesheet" href="css/depth.css?v=20261224055553">
-<link rel="stylesheet" href="css/scanner.css?v=20261224055553">
-<link rel="stylesheet" href="css/quick.css?v=20261224055553">
-<link rel="stylesheet" href="css/analysis.css?v=20261224055553">
-<link rel="stylesheet" href="css/panels.css?v=20261224055553">
+<meta name="build" content="20261224212722">
+<link rel="stylesheet" href="css/styles.css?v=20261224212722">
+<link rel="stylesheet" href="css/chart.css?v=20261224212722">
+<link rel="stylesheet" href="css/depth.css?v=20261224212722">
+<link rel="stylesheet" href="css/scanner.css?v=20261224212722">
+<link rel="stylesheet" href="css/quick.css?v=20261224212722">
+<link rel="stylesheet" href="css/analysis.css?v=20261224212722">
+<link rel="stylesheet" href="css/panels.css?v=20261224212722">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -146,7 +146,7 @@
 
 <main>
   <section class="sec chartsec" id="chartSec" aria-label="Chart">
-    <div class="sec-h"><h2>Chart</h2><span class="h-note">BTC on the same scale as the price to beat (Binance candles shifted by the usual gap to Chainlink). More lines are under Chart tools. Tap anything for what it means.</span></div>
+    <div class="sec-h"><h2>Chart</h2><span class="h-note">BTC on the same scale as the price to beat (Binance candles shifted by the usual gap to Chainlink). Signal map (LONG/SHORT labels, supply and demand, gap and REJ boxes, VOL and READY/CHOP) is our copy of the look of Bucko’s chart indicator: untested, never a call. More lines are under Chart tools. Tap anything for what it means.</span></div>
     <div id="chartMount"></div>
   </section>
 
@@ -269,6 +269,7 @@
         <li><b>Live comments</b> describe what just happened (a 1-minute candle lost its open, buyers took 65% or more of the last minute's traded dollars, BTC is near the price to beat). They never say buy or sell. Voice is off until you turn it on, and it goes quiet while a call alert plays.</li>
         <li><b>"Unofficial lean" comments</b> and the <b>15-minute "favourite" note</b> copy ideas from the tool we compared with. We tested both on past trades before showing them, and both lost: leans −1.0% a bet on 5-minute markets (36,895 bets) and −1.1% on 15-minute (12,454); buying the 75¢+ favourite at 8:30, 9:30 or 10:30 −1.0% (11,962 bets). Aug 14–Dec 22 2026, bought at the real price 12 s later, 5% fee. They are shown as information with those results, never as calls.</li>
         <li><b>Analysis</b> and the <b>chart readings</b> (EMA, RSI, flow, timeframe agreement, order blocks, patterns) are context. None was tested as a signal, except one: a "price, buyers, EMA and RSI all agree" check added nothing (−0.8% with it and without it). The forecast is not built from these readings, so they can disagree with it.</li>
+        <li><b>Signal map</b> on the chart copies the look of the Bucko AI indicator from Young Buffett’s streams: LONG/SHORT labels, supply and demand boxes, price gaps, rejection (REJ) boxes and a VOL + READY/CHOP/EXPANDING badge. The sizes come from his settings panel shown in his videos (swings of 2 candles each side, zones of 3, 1 ATR departure, gaps of 0.12 ATR, 55% wicks on 1.5× volume, chop in the lowest 20% of 100 candles, expansion 1.5×); box edges and when a box goes are our guesses. His 11 checks and his A/B/C grades are not public, so it is not his code and has no grade. A label appears when a candle closes past the last swing; that matched all 10 of his labels seen in your recordings (15s, Dec 24) but also drew 4 extra LONGs, and it was worked out on those same 10. His labels can change while a candle forms; ours appear at the close and never change. Not tested for profit, never a call, no alerts, and it does not touch the calls, filters or the 200-call count. Turn it off under Chart tools.</li>
         <li><b>My position</b>: tap I bought and type your side, average price and shares. The page values them at polymarket.com's live bids for your share count, minus the taker fee, and shows what you'd get if the window settles each way. Nothing is read from or sent to your account. It files the position by Polymarket's official result after the close.</li>
         <li><b>Fee setting</b> (gear icon): 5% for polymarket.com, or 11% for Polymarket US (0.11 × p × (1 − p) per share under $10K a month). It changes only what is shown: your position's P&amp;L and the max price at that fee. Calls, the saved records and the 200-call count always use polymarket.com's 5%. Polymarket US also has its own prices and its own price to beat ($0.81–$3.19 apart from polymarket.com's in four windows we checked), which this page does not read.</li>
         <li><b>Left out on purpose:</b> their own calls (no proof; their record counts a touch of the exit target as a win and leaves out fees), exit targets (holding to the result beat selling early in our tests), Kalshi (no 5-minute BTC market, and reading it from here wasn't tested), API keys, order tickets and auto-trading (alerts only), and their artwork.</li>
@@ -382,7 +383,7 @@
     <div class="set-grp"><div class="set-lbl">Time zone for clock times</div>
       <select id="setTz"><option value="">This device</option><option>America/Los_Angeles</option><option>America/Denver</option><option>America/Chicago</option><option>America/New_York</option><option>UTC</option><option>Europe/London</option><option>Europe/Berlin</option><option>Asia/Dubai</option><option>Asia/Singapore</option><option>Asia/Tokyo</option><option>Australia/Sydney</option></select></div>
     <div class="set-grp"><div class="set-lbl">Chart</div>
-      <div class="set-row2"><label>Interval<select id="setTf"><option value="30s">30 s</option><option value="1m">1 min</option><option value="3m">3 min</option><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h">1 hour</option></select></label>
+      <div class="set-row2"><label>Interval<select id="setTf"><option value="15s">15 s</option><option value="30s">30 s</option><option value="1m">1 min</option><option value="3m">3 min</option><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h">1 hour</option></select></label>
       <label>Candles shown<select id="setBars"><option value="">Fit</option><option>30</option><option>60</option><option>90</option><option>120</option><option>180</option></select></label></div>
       <div class="set-checks" id="setLayers">
         <label><input type="checkbox" data-tog="targets"> Price-to-beat lines</label>
@@ -417,24 +418,24 @@
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/indicators.js?v=20261224055553"></script>
-<script src="js/engine.js?v=20261224055553"></script>
-<script src="js/data.js?v=20261224055553"></script>
-<script src="js/preopen.js?v=20261224055553"></script>
-<script src="js/inwin.js?v=20261224055553"></script>
-<script src="js/fade.js?v=20261224055553"></script>
-<script src="js/tz.js?v=20261224055553"></script>
-<script src="js/forecast.js?v=20261224055553"></script>
-<script src="js/rounds.js?v=20261224055553"></script>
-<script src="js/chart.js?v=20261224055553"></script>
-<script src="js/depth.js?v=20261224055553"></script>
-<script src="js/scanner.js?v=20261224055553"></script>
-<script src="js/quick.js?v=20261224055553"></script>
-<script src="js/analysis.js?v=20261224055553"></script>
-<script src="js/position.js?v=20261224055553"></script>
-<script src="js/poly.js?v=20261224055553"></script>
-<script src="js/scalp.js?v=20261224055553"></script>
-<script src="js/ui.js?v=20261224055553"></script>
-<script src="js/app.js?v=20261224055553"></script>
+<script src="js/indicators.js?v=20261224212722"></script>
+<script src="js/engine.js?v=20261224212722"></script>
+<script src="js/data.js?v=20261224212722"></script>
+<script src="js/preopen.js?v=20261224212722"></script>
+<script src="js/inwin.js?v=20261224212722"></script>
+<script src="js/fade.js?v=20261224212722"></script>
+<script src="js/tz.js?v=20261224212722"></script>
+<script src="js/forecast.js?v=20261224212722"></script>
+<script src="js/rounds.js?v=20261224212722"></script>
+<script src="js/chart.js?v=20261224212722"></script>
+<script src="js/depth.js?v=20261224212722"></script>
+<script src="js/scanner.js?v=20261224212722"></script>
+<script src="js/quick.js?v=20261224212722"></script>
+<script src="js/analysis.js?v=20261224212722"></script>
+<script src="js/position.js?v=20261224212722"></script>
+<script src="js/poly.js?v=20261224212722"></script>
+<script src="js/scalp.js?v=20261224212722"></script>
+<script src="js/ui.js?v=20261224212722"></script>
+<script src="js/app.js?v=20261224212722"></script>
 </body>
 </html>
