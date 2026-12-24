@@ -127,3 +127,36 @@
 .ch-win-late .ch-win-bar { height: 4px; }
 .ch-win-late .ch-win-bar i { background: #f4f5f8; }
 .ch-win-late .ch-win-t { color: #fff; }
+
+/* ---------- Dec 24: layout like the recordings, and less on the chart. Distance card, intervals, one row of
+   [bars][Chart tools][Expand] with the switches folded away, odds chips, "BTC 5M CLOSES IN" bar, chart, buy/sell. */
+.ch-dist { display: grid; gap: 2px; padding: 10px 13px 11px; cursor: pointer; border: 1px solid var(--edge, rgba(255,255,255,.08)); border-radius: 14px; background: rgba(255,255,255,.03); }
+.ch-dl { font-size: 12px; font-weight: 600; color: var(--mute, #a9afbd); }
+.ch-dv { font: 800 24px/1.15 var(--head, Manrope, Inter, sans-serif); letter-spacing: -.02em; color: var(--ink, #f4f5f8); font-variant-numeric: tabular-nums; }
+.ch-ds { font-size: 12px; color: var(--dim, #7d8496); font-variant-numeric: tabular-nums; }
+.ch-seg { max-width: none; }
+.ch-seg button { min-height: 36px; font-size: 13.5px; }
+.ch-row2 { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+.ch-row2 .ch-zoom { height: 38px; border: 1px solid var(--edge, rgba(255,255,255,.08)); border-radius: 12px; background: var(--glass, rgba(255,255,255,.035)); }
+.ch-tb { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 0 14px; border: 1px solid var(--edge, rgba(255,255,255,.08)); border-radius: 12px; background: var(--glass, rgba(255,255,255,.035)); color: var(--ink, #f4f5f8); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.ch-tb:hover { border-color: var(--edge2, rgba(255,255,255,.14)); }
+.ch-toolsbtn svg { transition: transform .15s ease; }
+.ch-toolsbtn[aria-expanded="true"] { background: rgba(255,255,255,.08); }
+.ch-toolsbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ch-tools[hidden], .ch-legend[hidden] { display: none; }
+.ch-root.ch-full .ch-expand { display: none; }
+.ch-odds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; cursor: pointer; }
+.ch-odd { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 7px 10px; border: 1px solid var(--edge, rgba(255,255,255,.08)); border-radius: 11px; background: rgba(255,255,255,.025); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.ch-odd em { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--mute, #a9afbd); overflow: hidden; text-overflow: ellipsis; }
+.ch-ou { margin-left: auto; }
+.ch-od { color: var(--mute, #a9afbd); }
+.ch-win-l { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--mute, #a9afbd); }
+.ch-flow-top { font-size: 12px; }
+.ch-flow-top b { font-size: 18px; }
+.ch-flow-read { display: none; }
+@container (max-width: 380px) {
+  .ch-odd { flex-wrap: wrap; gap: 0 6px; padding: 6px 9px; }
+  .ch-odd em { flex-basis: 100%; }
+  .ch-ou { margin-left: 0; }
+  .ch-tb { padding: 0 10px; }
+}

@@ -55,8 +55,10 @@
 
   // Plain-English explanations shown when something is tapped.
   const TXT = {
-    live: ['Live price', 'The latest Binance BTC/USDT price. Everything on this chart uses Binance prices.'],
-    target: ['Price to beat', 'If BTC finishes the window above this line, UP wins; below it, DOWN wins. It is drawn on the Binance price scale.'],
+    live: ['BTC now', 'The latest BTC price. The candles are Binance BTC/USDT; once the page knows the usual gap to Chainlink (the price Polymarket settles on), every number on this chart is shown on Chainlink\u2019s scale, so it matches the price to beat.'],
+    target: ['Price to beat', 'If BTC finishes the window at or above this line, UP wins; below it, DOWN wins.'],
+    dist: ['Live distance to target', 'Our Chainlink estimate of BTC now minus this window\u2019s price to beat, the same number as on the call card. In the last minute it is the estimated 60-second average, which is what settles. Above means UP is ahead right now; it can still cross.'],
+    odds: ['Polymarket odds', 'Polymarket\u2019s price for UP and DOWN (middle of the best bid and ask). The page has no tested 15-minute rule, so the 15-minute odds are information only.'],
     res: ['Resistance', 'The nearest recent swing high above the price. Price turned down there before; it may or may not do so again.'],
     sup: ['Support', 'The nearest recent swing low below the price. Buyers stepped in there before; it can still break.'],
     obBull: ['Bullish order block', 'The last falling candle before a strong move up. Price sometimes pauses or bounces when it comes back into this zone. Information, not a signal.'],
@@ -97,7 +99,8 @@
   const fin = x => typeof x === 'number' && Number.isFinite(x);
   const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-  const fmtP = p => (fin(p) ? nf2.format(p) : '—');
+  let SHIFT = 0; // set at the start of each draw from opts.shift()
+  const fmtP = p => (fin(p) ? nf2.format(p - SHIFT) : '—');
   const pad2 = n => (n < 10 ? '0' : '') + n;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const hm = t => { if (root.TZFMT) return root.TZFMT.hm(t); const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
@@ -279,6 +282,7 @@
       tf: TF[saved.tf] ? saved.tf : '1m',
       tog: Object.assign({ targets: true, ind: false, ob: false, lvl: true, pat: false, vol: true }, saved.tog && typeof saved.tog === 'object' ? saved.tog : {}),
       bars: fin(saved.bars) ? clamp(saved.bars, ZOOMS[0], ZOOMS[ZOOMS.length - 1]) : null, // null = Fit
+      tools: saved.tools === true, // switches folded away under "Chart tools" unless opened
       offset: 0,      // bars scrolled back from live (float)
       pen: false,
       full: false,
@@ -291,13 +295,17 @@
     const el = document.createElement('div');
     el.className = 'ch-root';
     el.innerHTML = `
+      <div class="ch-dist" role="button" tabindex="0" data-ex="dist"><span class="ch-dl">Live distance to target</span><b class="ch-dv">—</b><span class="ch-ds">—</span></div>
       <div class="ch-bar">
         <div class="ch-seg" role="group" aria-label="Candle size">${TF_LIST.map(t => `<button type="button" data-tf="${t}" aria-pressed="false">${t}</button>`).join('')}</div>
-        <button type="button" class="ch-ib ch-expand" aria-label="Expand chart" title="Expand">${ICON_EXPAND}</button>
         <button type="button" class="ch-ib ch-close" aria-label="Close full-screen chart" title="Close (Esc)">${ICON_CLOSE}</button>
       </div>
-      <div class="ch-tools" role="toolbar" aria-label="Chart tools">
+      <div class="ch-row2">
         <span class="ch-zoom"><button type="button" data-z="-1" aria-label="Fewer bars (zoom in)">−</button><span class="ch-n">— bars</span><button type="button" data-z="1" aria-label="More bars (zoom out)">+</button><button type="button" class="ch-fit" title="Default zoom, back to live">Fit</button></span>
+        <button type="button" class="ch-tb ch-toolsbtn" aria-expanded="false">Chart tools <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="ch-tb ch-expand" aria-label="Expand chart">Expand</button>
+      </div>
+      <div class="ch-tools" role="toolbar" aria-label="Chart tools" hidden>
         <button type="button" class="ch-t" data-tog="targets" aria-pressed="false">Targets</button>
         <button type="button" class="ch-t" data-tog="ind" aria-pressed="false">Indicators</button>
         <button type="button" class="ch-t" data-tog="ob" aria-pressed="false">Order blocks</button>
@@ -314,7 +322,8 @@
         <button type="button" data-ex="rsi">RSI 14</button>
         <button type="button" data-ex="macd">MACD 12/26/9</button>
       </div>
-      <div class="ch-win" role="button" tabindex="0" data-ex="win"><span class="ch-win-l">5m window closes in</span><b class="ch-win-t">—</b><span class="ch-win-bar"><i></i></span></div>
+      <div class="ch-odds" role="button" tabindex="0" data-ex="odds"><span class="ch-odd" data-o="5"><em>Polymarket 5m</em><span class="ch-ou">—</span><span class="ch-od">—</span></span><span class="ch-odd" data-o="15"><em>Polymarket 15m</em><span class="ch-ou">—</span><span class="ch-od">—</span></span></div>
+      <div class="ch-win" role="button" tabindex="0" data-ex="win"><span class="ch-win-l">BTC 5M CLOSES IN</span><b class="ch-win-t">—</b><span class="ch-win-bar"><i></i></span></div>
       <div class="ch-plot"><canvas role="img" aria-label="BTC candle chart, Binance prices"></canvas><button type="button" class="ch-live" hidden>Live ›</button></div>
       <div class="ch-flow" role="button" tabindex="0" data-ex="flow">
         <div class="ch-flow-top"><span class="ch-fb">Buy <b>—</b> · <em>—</em></span><span class="ch-ft">last 60 s</span><span class="ch-fs"><em>—</em> · <b>—</b> Sell</span></div>
@@ -338,7 +347,7 @@
     const ac = new AbortController();
     const api = { flow: { buyUsd: null, sellUsd: null, t: 0 } };
 
-    function persist() { lsSet(KEY, { tf: st.tf, tog: st.tog, bars: st.bars }); }
+    function persist() { lsSet(KEY, { tf: st.tf, tog: st.tog, bars: st.bars, tools: st.tools }); }
     function savePen() { lsSet(PEN_KEY, strokes); }
 
     async function loadFull(tf) {
@@ -539,6 +548,7 @@
       const win = call(opts.window);
       const winOk = win && fin(win.start) && fin(win.end) && win.end > win.start;
       const short = tf === '30s' || tf === '1m';
+      { const sh = call(opts.shift); SHIFT = fin(sh) ? sh : 0; }
       const fcRaw = call(opts.forecast);
       const fc = fcRaw && ['lo80', 'lo50', 'mid', 'hi50', 'hi80'].every(k => fin(fcRaw[k])) && fcRaw.lo80 <= fcRaw.hi80 ? fcRaw : null;
       let fut = 0.6;
@@ -616,13 +626,13 @@
       // ---- grid + price labels (left, inside the plot)
       g.save();
       g.beginPath(); g.rect(plotL, pTop, plotW, pBot - pTop); g.clip();
-      const step = niceStep((hi - lo) / (narrow ? 4 : 6));
+      const step = niceStep((hi - lo) / (narrow ? 3 : 5));
       g.font = `500 9.5px ${FONT}`; g.fillStyle = 'rgba(169,175,189,.55)'; g.lineWidth = 1;
-      for (let p = Math.ceil(lo / step) * step; p <= hi; p += step) {
-        const yy = Math.round(yP(p)) + 0.5;
+      for (let v = Math.ceil((lo - SHIFT) / step) * step; v <= hi - SHIFT; v += step) {
+        const p = v + SHIFT, yy = Math.round(yP(p)) + 0.5;
         if (yy < pTop + 2 || yy > pBot - 2) continue;
         g.strokeStyle = 'rgba(255,255,255,.045)'; g.beginPath(); g.moveTo(plotL, yy); g.lineTo(plotR, yy); g.stroke();
-        if (yy > head + 8) g.fillText(step >= 1 ? nf0.format(p) : fmtP(p), plotL + 5, yy - 3);
+        if (yy > head + 8) g.fillText(step >= 1 ? nf0.format(v) : fmtP(p), plotL + 5, yy - 3);
       }
 
       // ---- time axis step (also used for faint vertical lines)
@@ -649,8 +659,6 @@
             const xe = Math.round(coneX1 > coneX0 ? coneX1 : xT(win.end)) + 0.5;
             g.strokeStyle = 'rgba(165,180,252,.35)'; g.setLineDash([2, 3]);
             g.beginPath(); g.moveTo(xe, pTop + head); g.lineTo(xe, pBot); g.stroke(); g.setLineDash([]);
-            g.font = `500 9px ${FONT}`; g.fillStyle = 'rgba(165,180,252,.7)'; g.textAlign = 'right';
-            g.fillText('close', xe - 3, pBot - 4); g.textAlign = 'left';
           }
         }
       }
@@ -704,7 +712,7 @@
       }
 
       // ---- swing dots (with Levels): grey, never call colours
-      if (st.tog.lvl && A.swings && A.swings.length) {
+      if (st.tog.pat && A.swings && A.swings.length) {
         g.fillStyle = 'rgba(220,224,236,.55)';
         for (const sw of A.swings) {
           const i = idxOf(cs, sw.t); if (i < iMin || i > iMax) continue;
@@ -790,10 +798,8 @@
             g.font = `600 9.5px ${FONT}`;
             const lw = g.measureText('finish range').width;
             const lx = clamp(x1 - lw - 2, plotL + 4, plotR - lw - 4), ly = clamp(yP(fc.hi80) - 6, pTop + head + 8, pBot - 4);
-            g.fillStyle = 'rgba(199,210,254,.9)'; g.fillText('finish range', lx, ly);
             const yA = yP(fc.hi80), yB = yP(fc.lo80);
             addHit(x0, Math.min(yA, ly - 10), x1 - x0, Math.max(yB, ly) - Math.min(yA, ly - 10), 2, T[0], text);
-            addHit(lx, ly - 10, lw, 13, 3, T[0], text);
           }
         } else {
           const bx = plotR - 11, bwid = 6;
@@ -891,8 +897,9 @@
         for (const b of chipBoxes) {
           rr(g, b.x, b.y, b.w, chipH, chipH / 2); g.fillStyle = 'rgba(13,15,23,.86)'; g.fill();
           g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 1; g.stroke();
-          g.fillStyle = COL.accent; g.beginPath(); g.arc(b.x + 8, b.y + chipH / 2, 2.2, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#d9dce5'; g.fillText(b.txt, b.x + 14, b.y + chipH / 2 + 3.8);
+          const cc = b.c.col === 'up' ? '#34d399' : b.c.col === 'down' ? '#fb7185' : b.c.col === 'wait' ? '#fbbf24' : null;
+          g.fillStyle = cc || COL.accent; g.beginPath(); g.arc(b.x + 8, b.y + chipH / 2, 2.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = cc || '#d9dce5'; g.fillText(b.txt, b.x + 14, b.y + chipH / 2 + 3.8);
           addHit(b.x, b.y, b.w, chipH, 3, String(b.c.text), String(b.c.explain || ''));
         }
       }
@@ -970,10 +977,10 @@
       // ---- right-side tags, stacked so they never overlap
       const tags = [];
       const dist = p => (fin(livePx) ? ` Live price is $${nf2.format(Math.abs(livePx - p))} ${livePx >= p ? 'above' : 'below'} it.` : '');
-      tags.push({ p: livePx, kind: 'live', label: isLive ? 'Live' : 'Last', pri: 10, title: TXT.live[0], text: TXT.live[1] });
+      tags.push({ p: livePx, kind: 'live', label: isLive ? (SHIFT ? 'BTC est.' : 'BTC') : 'Last', pri: 10, title: TXT.live[0], text: TXT.live[1] });
       for (const t of targets) {
         const k = t.kind === 'ptb5' ? 'ptb5' : 'target';
-        const lab = t.kind === 'ptb5' ? '5m target (spot)' : t.kind === 'ptb15' ? '15m target (spot)' : String(t.label || 'Target');
+        const lab = t.kind === 'ptb5' ? '5m price to beat' : t.kind === 'ptb15' ? '15m price to beat' : String(t.label || 'Target');
         tags.push({ p: t.p, kind: k, label: lab, pri: k === 'ptb5' ? 9 : 8, title: String(t.label || lab) + ' ' + fmtP(t.p), text: String(t.explain || TXT.target[1]) + dist(t.p) });
       }
       if (res != null) tags.push({ p: res, kind: 'level', label: 'Resistance', pri: 6, title: `${TXT.res[0]} ${fmtP(res)}`, text: TXT.res[1] + dist(res) });
@@ -1079,7 +1086,29 @@
 
     // ---------------------------------------------------------------- window bar and flow bar (DOM, only on change)
     let wTxt = '', wF = -1, wLate = null;
+    let dTxt = '', oTxt = '';
+    function updTop() {
+      const d = call(opts.dist);
+      let dv = '\u2014', ds = 'Waiting for the price to beat', dir = '';
+      if (d && fin(d.v) && fin(d.ptb)) {
+        const a = Math.abs(d.v);
+        dv = a < 0.5 ? 'At the target' : `$${a >= 100 ? nf0.format(a) : a.toFixed(2)} ${d.v > 0 ? 'above' : 'below'} target`;
+        ds = `Price to beat ${nf2.format(d.ptb)}${d.est ? ' (est.)' : ''}${d.avg ? ' \u00b7 60 s average' : ''} \u00b7 ${a < 0.5 ? 'too close to call' : d.v > 0 ? 'UP is ahead' : 'DOWN is ahead'}`;
+        dir = a < 0.5 ? '' : d.v > 0 ? 'up' : 'down';
+      } else if (d && d.loading) ds = 'Loading the Chainlink estimate\u2026';
+      const k = dv + '|' + ds;
+      if (k !== dTxt) { dTxt = k; $('.ch-dv').textContent = dv; $('.ch-ds').textContent = ds; $('.ch-dist').dataset.dir = dir; }
+      const o = call(opts.odds) || {};
+      const pc = x => fin(x) ? (x > 0.99 ? '>99%' : x < 0.01 ? '<1%' : (100 * x).toFixed(1).replace(/\.0$/, '') + '%') : '\u2014';
+      const ok = `${pc(o.u5)}|${pc(o.d5)}|${pc(o.u15)}|${pc(o.d15)}`;
+      if (ok !== oTxt) {
+        oTxt = ok;
+        const set = (m, u, dn) => { const e = el.querySelector(`.ch-odd[data-o="${m}"]`); e.querySelector('.ch-ou').textContent = '\u2191 ' + pc(u); e.querySelector('.ch-od').textContent = '\u2193 ' + pc(dn); };
+        set('5', o.u5, o.d5); set('15', o.u15, o.d15);
+      }
+    }
     function updWin(now) {
+      updTop();
       const w = call(opts.window);
       let txt = '—', f = 0;
       if (w && fin(w.start) && fin(w.end) && w.end > w.start) {
@@ -1266,7 +1295,9 @@
       penBtn.setAttribute('aria-pressed', String(st.pen));
       clearBtn.hidden = !(st.pen || strokes.length);
       clearBtn.disabled = !strokes.length;
-      $('.ch-legend').hidden = !st.tog.ind;
+      $('.ch-legend').hidden = !st.tog.ind || !st.tools;
+      $('.ch-tools').hidden = !st.tools;
+      $('.ch-toolsbtn').setAttribute('aria-expanded', String(!!st.tools));
       el.classList.toggle('ch-ind', !!st.tog.ind);
       el.classList.toggle('ch-pen', st.pen);
     }
@@ -1321,6 +1352,7 @@
       else if (b.classList.contains('ch-fit')) { st.bars = null; st.offset = 0; persist(); redrawNow(); }
       else if (b === penBtn) { st.pen = !st.pen; st.cross = null; syncControls(); redrawNow(); }
       else if (b === clearBtn) { strokes = []; savePen(); syncControls(); redrawNow(); }
+      else if (b.classList.contains('ch-toolsbtn')) { st.tools = !st.tools; persist(); syncControls(); }
       else if (b.classList.contains('ch-expand')) setFull(true);
       else if (b.classList.contains('ch-close')) setFull(false);
       else if (b === liveBtn) goLive();

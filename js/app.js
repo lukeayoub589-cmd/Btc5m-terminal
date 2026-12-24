@@ -1284,16 +1284,16 @@
   const tbOr = () => { const b = twapBasis(); return b && b.n >= 5 ? b.med : basisNow(); };
   const tbShow = () => { const b = twapBasis(); return b && b.n >= 5 ? b.med : clReady() ? basisNow() : null; }; // display only
   function chartTargets() {
-    const out = [], now = feed.now(), basis = tbShow(), ptb = currentPtb();
-    if (ptb && basis != null) out.push({ p: ptb.v + basis, kind: 'ptb5', label: '5m to beat', explain: `This 5-minute window's price to beat is ${usd(ptb.v)}${ptb.src === 'estimate' ? ' (estimated until Polymarket publishes it)' : ''} on Chainlink's scale, which Polymarket settles on. The chart uses Binance prices, so the line is drawn at the Binance equivalent (about ${usd(ptb.v + basis)}).` });
+    const out = [], now = feed.now(), basis = chShift(), ptb = currentPtb();
+    if (ptb && basis != null) out.push({ p: ptb.v + basis, kind: 'ptb5', label: '5m to beat', explain: `This 5-minute window's price to beat is ${usd(ptb.v)}${ptb.src === 'estimate' ? ' (estimated until Polymarket publishes it)' : ''} (Chainlink, which Polymarket settles on). The chart shows BTC on the same scale, so you can compare the two directly.` });
     const m = window.ROUNDS && ROUNDS.m15;
-    if (m && m.ptb && basis != null && now < m.end) out.push({ p: m.ptb + basis, kind: 'ptb15', label: '15m to beat', explain: `The BTC 15-minute market's price to beat is ${usd(m.ptb)} (Chainlink), drawn at the Binance equivalent. Our calls are for the 5-minute market only.` });
+    if (m && m.ptb && basis != null && now < m.end) out.push({ p: m.ptb + basis, kind: 'ptb15', label: '15m to beat', explain: `The BTC 15-minute market's price to beat is ${usd(m.ptb)} (Chainlink). Our calls are for the 5-minute market only.` });
     return out;
   }
   function chartForecast() {
-    const w = E.windowInfo(feed.now()), fc = app.fc && app.fc.w === w.start && !app.fc.err ? app.fc : null, b = twapBasis();
-    if (!fc || !b) return null;
-    return { lo80: fc.lo80 + b.med, lo50: fc.lo50 + b.med, mid: fc.mid + b.med, hi50: fc.hi50 + b.med, hi80: fc.hi80 + b.med, tEnd: w.end };
+    const w = E.windowInfo(feed.now()), fc = app.fc && app.fc.w === w.start && !app.fc.err ? app.fc : null, b = chShift();
+    if (!fc || b == null) return null;
+    return { lo80: fc.lo80 + b, lo50: fc.lo50 + b, mid: fc.mid + b, hi50: fc.hi50 + b, hi80: fc.hi80 + b, tEnd: w.end };
   }
   function chartCalls() {
     const out = [];
@@ -1302,19 +1302,23 @@
     return out;
   }
   function chartChips() {
-    const w = E.windowInfo(feed.now()), ev = app.inw && app.inw.w === w.start && !app.inw.err ? app.inw : null;
-    const out = [];
-    if (ev) out.push(
-      { text: `5m forecast ${pct(ev.pUp)} above`, explain: `The in-window model's chance that BTC ends this 5-minute window above the price to beat, as of its ${clock(ev.s)} check. A forecast, not a buy signal: in tests Polymarket's price caught up within seconds.` },
-      { text: `5m Polymarket UP ${pct(ev.mu)}`, explain: "Polymarket's own price for UP in this 5-minute window at the same check (10-second average of the order-book mid)." });
-    const m = window.ROUNDS && ROUNDS.m15;
-    if (m && m.t && feed.now() - m.t < 15000 && feed.now() < m.end) {
-      const up = m.up != null ? m.up : m.oneSided && m.upBid != null && m.upAsk == null ? m.upBid : null;
-      if (up != null) out.push({ text: `15m Polymarket UP ${pct(up)}`, explain: "Polymarket's price for UP in the BTC 15-minute market running now (midpoint of its best bid and ask). Odds only: the page has no tested 15-minute rule and makes no 15-minute calls." });
-    }
-    return out;
+    const c = call5();
+    if (!c) return [];
+    const word = c.dir > 0 ? '\u2197 UP' : c.dir < 0 ? '\u2198 DOWN' : 'WAIT';
+    return [{ text: `5m call \u00b7 ${word}`, col: c.dir > 0 ? 'up' : c.dir < 0 ? 'down' : 'wait', explain: c.dir ? `Our in-window call for this 5-minute window: ${c.word}${c.max != null ? `, worth buying only at or under ${cents(c.max)}` : ''}. Unproven: paper only for now.` : 'Our in-window rule has not called this window. It checks every 10 s from 0:10 to 4:40.' }];
   }
-  const chartOpts = { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, calls: chartCalls, chips: chartChips };
+  const chShift = () => feed.isDemo() ? null : clReady() ? basisNow() : null; // display only
+  function chartDist() {
+    if (feed.isDemo()) return null;
+    if (!clReady()) return { loading: true };
+    const d = dist5(), ptb = currentPtb();
+    return d && ptb ? { v: d.v, avg: d.avg, ptb: ptb.v, est: ptb.src === 'estimate' } : null;
+  }
+  function chartOdds() {
+    const o = odds5(), m = window.ROUNDS && ROUNDS.m15, fresh = m && m.t && feed.now() - m.t < 15000 && feed.now() < m.end;
+    return { u5: o ? o.up : null, d5: o ? o.dn : null, u15: fresh ? m.up : null, d15: fresh ? m.dn : null };
+  }
+  const chartOpts = { now: () => feed.now(), live: () => app.livePx ?? (app.data && app.data.price), window: () => { const w = E.windowInfo(feed.now()); return { start: w.start, end: w.end }; }, targets: chartTargets, forecast: chartForecast, shift: chShift, dist: chartDist, odds: chartOdds, calls: chartCalls, chips: chartChips };
   function makeChart() { if (app.chart || !window.CHART) return; try { app.chart = CHART.create($('chartMount'), chartOpts); } catch (e) { console.error('chart', e); } }
   function killChart() { if (!app.chart) return; try { app.chart.destroy(); } catch (e) {} app.chart = null; $('chartMount').textContent = ''; }
   try { if (window.DEPTH) { app.depth = DEPTH.create($('depthMount'), { polyBook: dir => market.sideBook(dir), now: () => feed.now() }); app.depth.start(); } } catch (e) { console.error('depth', e); }
